@@ -4,6 +4,24 @@ All notable changes to Lit DevTools for VS Code, including the language
 server it bundles. The rest of Lit DevTools is in the repository's
 [changelog](https://github.com/oddcelot/lit-devtools/blob/main/CHANGELOG.md).
 
+## 0.4.0 — 2026-12-03
+
+The language server no longer disturbs your dev server, so `vite dev` stops
+failing at random while VS Code is open. This release needs VS Code 1.146 or
+later; older versions keep 0.3.0.
+
+### Changed
+
+- **The extension now needs VS Code 1.146 or later.** Older VS Code versions,
+  and forks built on them, keep the release they have now.
+
+### Fixed
+
+- **The language server leaves your dev server alone.** It no longer starts
+  your plugins' runtimes, such as `workerd` from `@cloudflare/vite-plugin`,
+  and no longer writes to `node_modules/.vite`. `vite dev` stops failing at
+  random while your editor is open.
+
 ## 0.3.0 — 2026-10-30
 
 JSX event handlers get the typing Lit's `@event` bindings have, components a
