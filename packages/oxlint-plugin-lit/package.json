@@ -37,7 +37,7 @@
   },
   "dependencies": {
     "@vscode/web-custom-data": "^0.6.4",
-    "oxc-parser": "^0.158.0",
+    "oxc-parser": "^0.161.0",
     "oxc-resolver": "^11.24.2",
     "svg-element-attributes": "^2.2.0",
     "vscode-css-languageservice": "^6.3.10",

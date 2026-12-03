@@ -69,6 +69,10 @@ overrides:
   '@emnapi/runtime': ^1.11.3
   aria-query: ^5.3.2
   tinyexec: ^1.3.1
+  # Vite+ pins an exact vitest. The astro example's plain range would hoist a
+  # newer one, which the root's @vitest/coverage-v8 then loads. Bump it with
+  # vite-plus, and keep @vitest/coverage-v8 in package.json on the same version.
+  vitest: 5.1.1
 peerDependencyRules:
   allowAny:
     - vite
