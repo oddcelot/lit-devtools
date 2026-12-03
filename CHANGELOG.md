@@ -9,6 +9,24 @@ release is organised by part. The VS Code extension also keeps a changelog of
 its own versions. Versions before 0.3.0 predate this file; see the git
 history for those.
 
+## 0.29.0 — 2026-12-03
+
+Lit DevTools now works with the Vite DevTools 0.9, and its dependencies are
+up to date, Vite+ 1.8 among them. The VS Code extension needs VS Code 1.146
+or later from its next release. Nothing needs action to upgrade the packages.
+
+### Vite & Astro plugin
+
+- **Changed** — **Works with the Vite DevTools 0.9.** The plugin and
+  `@oddsquad/lit-devtools` now accept `@vitejs/devtools-kit` 0.9, so
+  installing it no longer gives a peer warning or a second copy.
+
+### Editors & language server
+
+- **Changed** — **The VS Code extension now needs VS Code 1.146 or later.**
+  Older VS Code versions, and forks built on them, keep the release they have
+  now.
+
 ## 0.28.0 — 2026-11-18
 
 The language server no longer disturbs the dev server it reads from: it
