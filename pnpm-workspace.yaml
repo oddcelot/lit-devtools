@@ -51,13 +51,14 @@ overrides:
   # `unzipSync`). It only calls `inflateSync`, so this is for a clean audit,
   # and a patch release can't break it. Drop it once satori moves on.
   fflate@<0.7.5: ^0.7.5
-  # vite-plugin-inspect 12 (the latest) still asks for devtools-kit ^0.4,
-  # which drags in a second devframe stack (0.8.2) next to ours (1.x). The
-  # 0.8 kit it gets instead is checked by loading /__inspect/ in the playground.
-  vite-plugin-inspect>@vitejs/devtools-kit: ^0.8.3
+  # vite-plugin-inspect 12 (the latest) still asks for devtools-kit ^0.7.6,
+  # which drags in a second devframe stack next to ours. The 0.9 kit it gets
+  # instead is checked by loading /__inspect/ in the playground.
+  vite-plugin-inspect>@vitejs/devtools-kit: ^0.9.1
   # Vite's peer range is `^0.7.1 || ^0.8.0`. For a package that does not name
-  # the DevTools itself, pnpm fills that peer with 0.7.6, a second copy.
-  '@vitejs/devtools': ^0.8.3
+  # the DevTools itself, pnpm fills that peer with 0.8, a second copy. Vite
+  # loads only the `config` and `integration` exports, which 0.9 keeps.
+  '@vitejs/devtools': ^0.9.1
   # @vscode/vsce and vscode-languageclient ask for ^10.2.6, inside
   # GHSA-g3hv-75wg-m249 (a slow match on a crafted glob), which has no fix
   # below 11. Both only call `minimatch()` and `new Minimatch()`, which 11
