@@ -149,7 +149,8 @@ const loader = `<script>
 const app = createServer(async (req, res) => {
   const pathname = new URL(req.url ?? '/', 'http://x').pathname;
   const file = path.join(OUT_DIR, pathname === '/' ? 'index.html' : pathname);
-  if (!file.startsWith(OUT_DIR)) {
+  // With the separator, so a folder that only starts with the same name fails.
+  if (!file.startsWith(OUT_DIR + path.sep)) {
     res.writeHead(403).end();
     return;
   }
