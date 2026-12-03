@@ -11,7 +11,7 @@ import {property, state} from 'lit/decorators.js';
 export type FormValue = string | readonly string[] | null;
 
 /** What a control reports to `setValidity()`. No message means valid. */
-export interface Validity {
+interface Validity {
   flags?: ValidityStateFlags;
   message?: string;
   /** Where the browser points its validation bubble. */

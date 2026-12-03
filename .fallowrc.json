@@ -1,8 +1,9 @@
 {
   // This file is JSONC: fallow reads these comments; generic JSON tools may not.
   "$schema": "./node_modules/fallow/schema.json",
+  // From 3.34, a `*` in an ignore glob matches in one folder only, as here.
+  "minimumVersion": "3.52.0",
   "entry": [
-    "src/index.{ts,tsx,js,jsx}",
     "src/main.{ts,tsx,js,jsx}",
     // Run by .github/workflows/release.yaml, not by a package.json script.
     "scripts/amo-metadata.mjs",
@@ -106,6 +107,7 @@
     // Bundled into dist/client by `vp build src/panel`, so users never install
     // them; fallow sees src/panel importing them and expects dependencies.
     "@awesome.me/webawesome",
+    "@fontsource-variable/lexend",
     "@fontsource-variable/lilex",
     "@phosphor-icons/core",
     "sugar-high"
@@ -210,6 +212,9 @@
   "rules": {
     // Without coverage data fallow estimates CRAP from the module graph, which
     // flags well-tested code; report it but don't fail on it.
-    "complexity-crap": "warn"
+    "complexity-crap": "warn",
+    // The plugin entries export each plugin as a default and by name on
+    // purpose, so `import lit from` and `import {lit} from` both work.
+    "duplicate-export-aliases": "off"
   }
 }

@@ -20,7 +20,7 @@ type EntryView = EntryData & ClientState;
 export type PageView = PageData & ClientState;
 
 /** One part of a page, rendered into its own element. */
-export interface Region<V extends PageView = PageView> {
+interface Region<V extends PageView = PageView> {
   tag: 'header' | 'section';
   id: string;
   /**

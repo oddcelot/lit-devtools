@@ -24,14 +24,14 @@ const UMBRELLA: ServerPackage = {
   bin: 'bin/lit-language-server.mjs',
 };
 
-export type ServerSource = 'setting' | 'project' | 'repo' | 'bundled';
+type ServerSource = 'setting' | 'project' | 'repo' | 'bundled';
 
-export interface FoundServer {
+interface FoundServer {
   path: string;
   source: ServerSource;
 }
 
-export interface FindServerOptions {
+interface FindServerOptions {
   /** The `lit.server.path` setting. */
   setting?: string | null;
   /** The workspace folders' paths, first one first. */
