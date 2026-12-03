@@ -7,7 +7,9 @@
 # request, instead of on every push; a comment event carries the issue, so
 # the gate resolves the PR and the recap job reads it from the gate's
 # outputs. A repeat recap is told which commits came since the head the last
-# one covered. Re-copy upstream to update, then reapply these changes.
+# one covered. The `npx` calls name exact versions of codex and playwright
+# and skip their install scripts, in a job that holds API keys. Re-copy
+# upstream to update, then reapply these changes.
 
 name: PR Visual Recap
 
@@ -590,7 +592,7 @@ jobs:
           set -uo pipefail
           # `codex login` writes ~/.codex/auth.json (the bare env var is dropped on
           # the gpt-5.5 wss transport); stdin keeps the key out of process args.
-          printenv OPENAI_API_KEY | npx -y @openai/codex@0 login --with-api-key || true
+          printenv OPENAI_API_KEY | npm_config_ignore_scripts=true npx -y @openai/codex@0.173.0 login --with-api-key || true
           # The runner is itself an ephemeral sandbox; bypass Codex's own sandbox
           # (bubblewrap can't init here) and approval gate (cancels the MCP write).
           CODEX_ARGS=(exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check)
@@ -605,7 +607,7 @@ jobs:
           rm -f recap-source.json recap-url.txt recap-url-reason.txt codex-events.jsonl codex-stderr.log
           run_codex() {
             set +e
-            npx -y @openai/codex@0 "${CODEX_ARGS[@]}" --json "$(cat recap-prompt.md)" 2> codex-stderr.log | tee codex-events.jsonl
+            npm_config_ignore_scripts=true npx -y @openai/codex@0.173.0 "${CODEX_ARGS[@]}" --json "$(cat recap-prompt.md)" 2> codex-stderr.log | tee codex-events.jsonl
             CODEX_STATUS="${PIPESTATUS[0]}"
             set -e
             echo "$CODEX_STATUS" > codex-exit-code.txt
@@ -745,7 +747,7 @@ jobs:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
           set -uo pipefail
-          printenv OPENAI_API_KEY | npx -y @openai/codex@0 login --with-api-key || true
+          printenv OPENAI_API_KEY | npm_config_ignore_scripts=true npx -y @openai/codex@0.173.0 login --with-api-key || true
           CODEX_ARGS=(exec --dangerously-bypass-approvals-and-sandbox --skip-git-repo-check)
           if [ -n "${VISUAL_RECAP_MODEL:-}" ]; then CODEX_ARGS+=(--model "$VISUAL_RECAP_MODEL"); fi
           case "${VISUAL_RECAP_REASONING:-}" in
@@ -756,7 +758,7 @@ jobs:
           esac
           rm -f codex-repair-events.jsonl codex-repair-stderr.log
           set +e
-          npx -y @openai/codex@0 "${CODEX_ARGS[@]}" --json "$(cat recap-repair-prompt.md)" 2> codex-repair-stderr.log | tee codex-repair-events.jsonl
+          npm_config_ignore_scripts=true npx -y @openai/codex@0.173.0 "${CODEX_ARGS[@]}" --json "$(cat recap-repair-prompt.md)" 2> codex-repair-stderr.log | tee codex-repair-events.jsonl
           CODEX_REPAIR_STATUS="${PIPESTATUS[0]}"
           set -e
           echo "$CODEX_REPAIR_STATUS" > codex-repair-exit-code.txt
@@ -1110,9 +1112,9 @@ jobs:
           if [ -n "${RECAP_PLAYWRIGHT:-}" ] && [ -x "$RECAP_PLAYWRIGHT" ]; then
             "$RECAP_PLAYWRIGHT" install --with-deps chromium || true
           elif command -v pnpm >/dev/null 2>&1; then
-            pnpm exec playwright install --with-deps chromium 2>/dev/null || npx -y playwright@1 install --with-deps chromium || true
+            pnpm exec playwright install --with-deps chromium 2>/dev/null || npm_config_ignore_scripts=true npx -y playwright@1.65.2 install --with-deps chromium || true
           else
-            npx -y playwright@1 install --with-deps chromium || true
+            npm_config_ignore_scripts=true npx -y playwright@1.65.2 install --with-deps chromium || true
           fi
           IMAGE_CACHE_KEY="$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
           LIGHT_SHOT_JSON="$($RECAP_CLI recap shot --url "$PLAN_URL" --token "$PLAN_RECAP_TOKEN" --app-url "$PLAN_RECAP_APP_URL" --out recap.png --theme light --image-cache-key "$IMAGE_CACHE_KEY" || echo '{}')"

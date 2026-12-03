@@ -29,9 +29,14 @@ const pinnedScheme = (): 'light' | 'dark' | null => {
   return scheme === 'light' || scheme === 'dark' ? scheme : null;
 };
 
-/** The panel page handing this frame its end of the channel. */
+/**
+ * The panel page handing this frame its end of the channel. The panel page
+ * is on this site, so a parent from another origin, a site that frames this
+ * page, gets no channel.
+ */
 const isPortMessage = (event: MessageEvent): boolean =>
   event.source === window.parent &&
+  event.origin === location.origin &&
   (event.data as {type?: unknown})?.type === LIVE_PORT_MESSAGE;
 
 export const startDemoPage = async (
