@@ -4,7 +4,7 @@ import {regionsOf, titleOf} from './page.ts';
 import type {PageData} from './shared.ts';
 import {documentStyles} from './styles.ts';
 
-export interface DocumentOptions {
+interface DocumentOptions {
   data: PageData;
   /** URL of the client bundle. */
   script: string;

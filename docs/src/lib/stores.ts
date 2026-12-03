@@ -37,7 +37,7 @@ export const stores = {
   },
 };
 
-export type Store = keyof typeof stores;
+type Store = keyof typeof stores;
 
 /** Which stores a group of buttons shows, in order. */
 export const storeGroups = {

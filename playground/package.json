@@ -17,17 +17,17 @@
     "@lit/context": "^1.1.6",
     "@lit/task": "^1.0.3",
     "lit": "^3.3.3",
-    "temporal-polyfill": "^1.0.8"
+    "temporal-polyfill": "^1.0.9"
   },
   "devDependencies": {
     "@oddsquad/lit-devtools": "*",
-    "@vitejs/devtools": "^0.8.3",
-    "cac": "^7.1.0",
+    "@vitejs/devtools": "^0.9.1",
+    "cac": "^7.1.1",
     "lightningcss": "^1.33.0",
-    "rolldown": "1.2.18",
-    "vite": "npm:@voidzero-dev/vite-plus-core@1.6.0",
+    "rolldown": "1.2.19",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.3.8001",
     "vite-plugin-inspect": "^12.1.0",
-    "vite-plus": "1.6.0"
+    "vite-plus": "1.8.0"
   },
   "stackblitz": {
     "installDependencies": true,

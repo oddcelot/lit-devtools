@@ -5,7 +5,7 @@
  * patch does NOT re-fetch.
  */
 
-export interface User {
+interface User {
   id: number;
   name: string;
   bio: string;

@@ -11,7 +11,7 @@ export interface Assets {
   serve(path: string): Response | undefined | Promise<Response | undefined>;
 }
 
-export interface AppOptions {
+interface AppOptions {
   entries: Entries;
   assets: Assets;
   /** URL of a standalone `lit-devtools.js` to load before the app. */

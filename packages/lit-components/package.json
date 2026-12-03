@@ -12,7 +12,7 @@
     "dev": "vp dev"
   },
   "dependencies": {
-    "@awesome.me/webawesome": "^3.14.0",
+    "@awesome.me/webawesome": "^3.15.0",
     "@oddsquad/webawesome-theme-lit": "workspace:*",
     "@phosphor-icons/core": "^2.1.1",
     "lit": "^3.3.3"

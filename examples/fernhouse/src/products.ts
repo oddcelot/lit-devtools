@@ -6,7 +6,7 @@ export type PlantKind =
   | 'zz'
   | 'calathea';
 
-export interface Product {
+interface Product {
   id: string;
   name: string;
   price: number;
@@ -69,7 +69,7 @@ export const products: Product[] = [
   },
 ];
 
-export interface ReviewsPage {
+interface ReviewsPage {
   rating: number;
   count: number;
   quote: string;

@@ -11,20 +11,20 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@awesome.me/webawesome": "^3.14.0",
+    "@awesome.me/webawesome": "^3.15.0",
     "@fontsource-variable/manrope": "^5.3.0",
     "@fontsource/roboto-mono": "^5.3.0",
     "@lit-labs/ssr": "^4.1.0",
     "@lit-labs/ssr-client": "^1.1.8",
-    "astro": "^7.4.12",
+    "astro": "^7.4.14",
     "lit": "^3.3.3"
   },
   "devDependencies": {
-    "@astrojs/node": "^11.1.13",
+    "@astrojs/node": "^11.1.15",
     "@astrojs/preact": "^6.1.6",
     "@oddsquad/lit-devtools": "*",
     "preact": "^11.2.0",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.1"
   },
   "stackblitz": {
     "installDependencies": true,

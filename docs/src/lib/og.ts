@@ -24,7 +24,7 @@ export const CHANGELOG_BASE = 'reference/changelog';
 const VERSION_PREFIX = `${CHANGELOG_BASE}/version/`;
 
 /** A page's Open Graph image: a path under the site's base, its size and its alt text. */
-export interface OgImage {
+interface OgImage {
   path: string;
   width: number;
   height: number;
