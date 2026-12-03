@@ -214,7 +214,7 @@
     "lightningcss": "^1.33.0",
     "lintapple": "^0.1.24",
     "lit": "^3.3.3",
-    "playwright-core": "1.63.0",
+    "playwright-core": "1.65.2",
     "sugar-high": "^2.7.0",
     "temporal-polyfill": "^1.0.9",
     "typescript": "^7.0.2",

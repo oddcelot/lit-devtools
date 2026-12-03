@@ -73,6 +73,10 @@ overrides:
   # newer one, which the root's @vitest/coverage-v8 then loads. Bump it with
   # vite-plus, and keep @vitest/coverage-v8 in package.json on the same version.
   vitest: 5.1.1
+  # lintapple pins an exact playwright and Vite+ takes any as a peer. A second
+  # playwright-core next to ours fails the type check, so keep all on the one
+  # in package.json.
+  playwright: 1.65.2
 peerDependencyRules:
   allowAny:
     - vite
