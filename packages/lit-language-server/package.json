@@ -59,7 +59,8 @@
     }
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "catalog:"
   },
   "engines": {
     "node": ">=20"
