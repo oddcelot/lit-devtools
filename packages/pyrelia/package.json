@@ -58,7 +58,7 @@
     "@lit-labs/ssr": "^4.1.0",
     "@lit-labs/ssr-client": "^1.1.8",
     "@oddsquad/vite-plugin-lit": "workspace:^",
-    "seroval": "^1.8.4"
+    "seroval": "^1.8.5"
   },
   "peerDependencies": {
     "elysia": "^2.0.0-rc.4",
