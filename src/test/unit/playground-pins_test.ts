@@ -13,8 +13,11 @@ describe('playground pins', () => {
   const deps: Record<string, string> = playground.devDependencies;
 
   test('rolldown matches the version vite-plus-core bundles', () => {
-    // On WebContainer the bundled binding reads `rolldown/package.json` to
-    // pick its wasm build, so the pin must name exactly that version.
+    // On WebContainer no native binding fits, so the vite-plus-core bundle
+    // falls back to downloading @rolldown/binding-wasm32-wasi. The version
+    // it fetches is hardcoded in the bundle itself, not read from the
+    // installed rolldown, so this pin keeps the two in step and avoids a
+    // misleading mismatch in the playground.
     expect(deps.rolldown).toBe(core.bundledVersions.rolldown);
   });
 
