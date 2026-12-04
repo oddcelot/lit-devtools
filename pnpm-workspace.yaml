@@ -32,8 +32,8 @@ hoistPattern:
 # `rolldown/package.json` to pick the wasm build, and fails without it.
 # src/test/unit/playground-pins_test.ts fails when any of the three drift.
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
 overrides:
   vite@*: 'catalog:'
   # Except for the examples, which are plain Vite projects: their `dev`
@@ -72,7 +72,7 @@ overrides:
   # Vite+ pins an exact vitest. The astro example's plain range would hoist a
   # newer one, which the root's @vitest/coverage-v8 then loads. Bump it with
   # vite-plus, and keep @vitest/coverage-v8 in package.json on the same version.
-  vitest: 5.1.1
+  vitest: 5.1.2
   # lintapple pins an exact playwright and Vite+ takes any as a peer. A second
   # playwright-core next to ours fails the type check, so keep all on the one
   # in package.json.

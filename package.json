@@ -205,7 +205,7 @@
     "@types/chrome": "^0.3.9",
     "@types/node": "^26.6.11",
     "@vitejs/devtools-kit": "0.9.1",
-    "@vitest/coverage-v8": "5.1.1",
+    "@vitest/coverage-v8": "5.1.2",
     "cac": "7.1.1",
     "fallow": "^3.52.0",
     "git-cliff": "^2.14.2",
