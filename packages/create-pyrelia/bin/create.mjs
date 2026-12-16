@@ -43,7 +43,7 @@ const packageJson = (name, adapter, version) => ({
   scripts: {dev: 'vite', build: 'vite build', ...SCRIPTS[adapter]},
   dependencies: {
     '@oddsquad/pyrelia': `^${version}`,
-    elysia: '2.0.0-rc.4',
+    elysia: '2.0.0-rc.9',
     lit: '^3.3.3',
     typebox: '^1.3.0',
   },

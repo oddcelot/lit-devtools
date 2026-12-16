@@ -32,8 +32,8 @@ hoistPattern:
 # `rolldown/package.json` to pick the wasm build, and fails without it.
 # src/test/unit/playground-pins_test.ts fails when any of the three drift.
 catalog:
-  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
-  vite-plus: 1.9.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.2000
+  vite-plus: 1.10.0
 overrides:
   vite@*: 'catalog:'
   # Except for the examples, which are plain Vite projects: their `dev`
@@ -59,6 +59,11 @@ overrides:
   # the DevTools itself, pnpm fills that peer with 0.8, a second copy. Vite
   # loads only the `config` and `integration` exports, which 0.9 keeps.
   '@vitejs/devtools': ^0.9.1
+  # @unocss/inspector pins devframe 1.2.6 exactly, which drags in a second
+  # devframe stack next to ours. Nothing here loads the inspector: the
+  # workspace uses unocss's generator and presets, not its Vite plugin. Drop
+  # this once unocss asks for a range.
+  '@unocss/inspector>devframe': ^1.5.0
   # @vscode/vsce asks for ^10.2.6, inside GHSA-g3hv-75wg-m249 (a slow match
   # on a crafted glob), which has no fix below 11. It only calls `minimatch()`
   # and `new Minimatch()`, which 11 keeps. Drop it once vsce moves on.
@@ -76,7 +81,7 @@ overrides:
   # lintapple pins an exact playwright and Vite+ takes any as a peer. A second
   # playwright-core next to ours fails the type check, so keep all on the one
   # in package.json.
-  playwright: 1.65.2
+  playwright: 1.66.0
 peerDependencyRules:
   allowAny:
     - vite
