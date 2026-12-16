@@ -11,16 +11,16 @@
     "preview:cloudflare": "pnpm dlx --allow-build=workerd --allow-build=esbuild wrangler@4 dev"
   },
   "dependencies": {
-    "@awesome.me/webawesome": "^3.15.0",
+    "@awesome.me/webawesome": "^3.16.0",
     "@elysia/openapi": "2.0.0-rc.1",
     "@oddsquad/pyrelia": "workspace:*",
     "elysia": "2.0.0-rc.4",
     "lit": "^3.3.3",
-    "typebox": "^1.4.7"
+    "typebox": "^1.4.9"
   },
   "devDependencies": {
     "@oddsquad/vite-plugin-lit": "workspace:*",
-    "unocss": "^66.13.0",
+    "unocss": "^66.14.0",
     "vite": "catalog:"
   }
 }
