@@ -18,7 +18,7 @@
   ],
   "devDependencies": {
     "@oddsquad/pyrelia": "workspace:*",
-    "elysia": "2.0.0-rc.4",
+    "elysia": "2.0.0-rc.9",
     "lit": "^3.3.3",
     "typebox": "^1.4.9",
     "vite": "catalog:"

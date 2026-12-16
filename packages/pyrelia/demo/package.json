@@ -12,9 +12,9 @@
   },
   "dependencies": {
     "@awesome.me/webawesome": "^3.16.0",
-    "@elysia/openapi": "2.0.0-rc.1",
+    "@elysia/openapi": "2.0.0-rc.2",
     "@oddsquad/pyrelia": "workspace:*",
-    "elysia": "2.0.0-rc.4",
+    "elysia": "2.0.0-rc.9",
     "lit": "^3.3.3",
     "typebox": "^1.4.9"
   },

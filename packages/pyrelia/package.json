@@ -54,7 +54,7 @@
     "build": "vp pack"
   },
   "dependencies": {
-    "@elysia/eden": "2.0.0-rc.1",
+    "@elysia/eden": "2.0.0-rc.2",
     "@lit-labs/ssr": "^4.1.0",
     "@lit-labs/ssr-client": "^1.1.8",
     "@oddsquad/vite-plugin-lit": "workspace:^",
@@ -66,7 +66,7 @@
     "vite": "^7.0.0 || ^8.0.0"
   },
   "devDependencies": {
-    "elysia": "2.0.0-rc.4",
+    "elysia": "2.0.0-rc.9",
     "lit": "^3.3.3",
     "typebox": "^1.4.9",
     "vite": "catalog:"
