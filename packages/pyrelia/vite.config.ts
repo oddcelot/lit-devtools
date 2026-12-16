@@ -9,5 +9,8 @@ export default defineConfig({
     format: ['esm'],
     platform: 'node',
     dts: true,
+    // The declarations come from `src` only. tsconfig.json also takes in the
+    // demo and the tests for the type check, and the pack has no use for them.
+    tsconfig: 'tsconfig.build.json',
   },
 });
