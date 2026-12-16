@@ -64,6 +64,10 @@ overrides:
   # workspace uses unocss's generator and presets, not its Vite plugin. Drop
   # this once unocss asks for a range.
   '@unocss/inspector>devframe': ^1.5.0
+  # Starlight 0.43.3 asks for markdown-satteri ^0.4.3, but astro 7.5 runs on
+  # 0.5 and the @astrojs/mdx it brings asks for ^0.5.0. 0.5.0 only adds to
+  # the API Starlight uses. Drop this once Starlight asks for ^0.5.
+  '@astrojs/starlight>@astrojs/markdown-satteri': ^0.5.0
   # @vscode/vsce asks for ^10.2.6, inside GHSA-g3hv-75wg-m249 (a slow match
   # on a crafted glob), which has no fix below 11. It only calls `minimatch()`
   # and `new Minimatch()`, which 11 keeps. Drop it once vsce moves on.
