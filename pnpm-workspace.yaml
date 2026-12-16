@@ -82,11 +82,9 @@ overrides:
   # playwright-core next to ours fails the type check, so keep all on the one
   # in package.json.
   playwright: 1.66.0
-peerDependencyRules:
-  allowAny:
-    - vite
-  allowedVersions:
-    vite: '*'
+  # vite resolves to vite-plus-core, whose version (8.4.2000) is outside most
+  # plugins' peer ranges. Accept any version where a package asks for vite.
+  'vite:peer': '*'
 allowBuilds:
   # astro bundles with esbuild; its postinstall wires up the platform binary.
   esbuild: true
