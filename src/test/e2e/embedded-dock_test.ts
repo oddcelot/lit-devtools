@@ -43,9 +43,7 @@ const toRequest = (req: IncomingMessage, base: string): Request => {
   return new Request(new URL(req.url ?? '/', base), {
     method: req.method,
     headers,
-    ...(hasBody
-      ? {body: Readable.toWeb(req) as ReadableStream, duplex: 'half'}
-      : {}),
+    ...(hasBody ? {body: Readable.toWeb(req), duplex: 'half'} : {}),
   } as RequestInit);
 };
 
