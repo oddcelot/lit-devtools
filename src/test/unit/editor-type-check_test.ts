@@ -151,6 +151,7 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
     'src/x-button.ts': `
       import {LitElement} from 'lit';
       import {customElement, property} from 'lit/decorators.js';
+      /** @fires input - Its own, untyped, so not the DOM's Event. */
       @customElement('x-button')
       export class XButton extends LitElement {
         @property() size: 'small' | 'large' = 'small';
@@ -186,7 +187,8 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
           return html\`<x-button .size=\${this.name} size=\${this.name} title=\${this.missing}
             @click=\${(e: MouseEvent) => e} @mousedown=\${hooks.down}
             @change=\${(e: CustomEvent<{at: number}>) => e}
-            @took=\${(e: CustomEvent<{thing: string}>) => e}></x-button>
+            @took=\${(e: CustomEvent<{thing: string}>) => e}
+            @input=\${(e: CustomEvent<string>) => e}></x-button>
             <x-plain .anything=\${1}></x-plain>\`;
         }
       }

@@ -178,17 +178,18 @@ const shadowCopies = async (
     const shadow = await shadowSource(
       {file: source, code, kind, templateTags},
       {
-        // The component's own event first, so its `change` isn't the DOM's;
-        // the DOM's own events are left to HTMLElementEventMap.
-        eventType: async (tag, name) =>
-          asEventType(
-            (await workspace.get(source, tag))?.events.find(
-              (entry) => entry.name === name
-            )?.type ??
-              (name in DOM_EVENT_TYPES
-                ? undefined
-                : await eventTypeOf(workspace, source, tag, name))
-          ),
+        // The component's own event first, so its `change` isn't the DOM's,
+        // even when its docs give it no type; the DOM's own events are left
+        // to HTMLElementEventMap.
+        eventType: async (tag, name) => {
+          const own = (await workspace.get(source, tag))?.events.find(
+            (entry) => entry.name === name
+          );
+          if (own) return asEventType(own.type) ?? 'any';
+          return name in DOM_EVENT_TYPES
+            ? undefined
+            : asEventType(await eventTypeOf(workspace, source, tag, name));
+        },
         propertyOf: async (tag, name) =>
           (await workspace.get(source, tag))?.attributes.find(
             (entry) => entry.name === name

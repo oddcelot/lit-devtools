@@ -58,11 +58,15 @@ type __LitLoose<T> = 0 extends 1 & T
         ? readonly __LitLoose<U>[]
         : T;
 type __LitPropOf<K, P> = P extends keyof __LitElementOf<K> ? __LitLoose<__LitElementOf<K>[P]> : any;
-type __LitEventOf<N, F> = [F] extends [__LitNoType]
-  ? N extends keyof HTMLElementEventMap
-    ? HTMLElementEventMap[N]
-    : any
-  : F;
+// \`any\` passes \`extends __LitNoType\` too, so it is tested first: a component's
+// own event that its docs give no type for is any, not the DOM's event.
+type __LitEventOf<N, F> = 0 extends 1 & F
+  ? any
+  : [F] extends [__LitNoType]
+    ? N extends keyof HTMLElementEventMap
+      ? HTMLElementEventMap[N]
+      : any
+    : F;
 declare function __litProp<K extends string, P extends string>(value: __LitPropOf<K, P> | __LitSpecial): void;
 declare function __litAttr(value: string | number | bigint | __LitSpecial): void;
 type __LitTextOf<T> = [T & {}] extends [string]
