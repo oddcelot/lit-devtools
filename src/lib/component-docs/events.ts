@@ -1,7 +1,8 @@
 /**
  * The events a class fires, and what a listener receives from each: the
  * `@fires` tags of its comment, completed by the `this.dispatchEvent(new
- * …Event('name', …))` calls in its body.
+ * …Event('name', …))` calls in its body. The event can also come from a
+ * `const` in the class or a `this.method()` of the class that returns it.
  *
  * A dispatch gives the event's type when no tag does: `CustomEvent<T>`'s type
  * argument as written, else the shape of the `detail` object literal, each
@@ -121,9 +122,50 @@ const constructedEvent = (
   return {name, type: detail ? `${constructor}<${detail}>` : constructor};
 };
 
+/** A member's name, `#name` for a private one. */
+const keyName = (node: Node | undefined): string | undefined =>
+  node?.type === 'PrivateIdentifier' ? `#${String(node.name)}` : nameOf(node);
+
+/**
+ * The `new …Event(…)` a dispatch's argument stands for: itself, a `const`
+ * in the class that holds one, or a `this.method()` of the class that
+ * returns one.
+ */
+const eventExpression = (
+  cls: Node,
+  argument: Node | undefined
+): Node | undefined => {
+  if (argument?.type === 'Identifier') {
+    const name = nameOf(argument);
+    const holder = [...walk(child(cls, 'body'))].find(
+      (node) =>
+        node.type === 'VariableDeclarator' && nameOf(child(node, 'id')) === name
+    );
+    return child(holder, 'init');
+  }
+  const callee = child(argument, 'callee');
+  if (
+    argument?.type !== 'CallExpression' ||
+    callee?.type !== 'MemberExpression' ||
+    child(callee, 'object')?.type !== 'ThisExpression'
+  ) {
+    return argument;
+  }
+  const name = keyName(child(callee, 'property'));
+  const method = nodes(child(cls, 'body')?.body).find(
+    (member) =>
+      member.type === 'MethodDefinition' &&
+      keyName(child(member, 'key')) === name
+  );
+  return [...walk(child(method, 'value'))]
+    .filter((node) => node.type === 'ReturnStatement')
+    .map((node) => child(node, 'argument'))
+    .find((value) => value?.type === 'NewExpression');
+};
+
 /**
  * The events the class dispatches itself, once each. An event built
- * elsewhere and passed in by variable isn't seen.
+ * outside the class, or passed in as a parameter, isn't seen.
  */
 const dispatchedEvents = (
   code: string,
@@ -134,7 +176,8 @@ const dispatchedEvents = (
   const found = new Map<string, DocEntry>();
   for (const node of walk(child(cls, 'body'))) {
     if (!isThisDispatch(node)) continue;
-    const event = constructedEvent(code, nodes(node.arguments)[0], fields);
+    const argument = eventExpression(cls, nodes(node.arguments)[0]);
+    const event = constructedEvent(code, argument, fields);
     if (event && !found.has(event.name)) found.set(event.name, event);
   }
   return [...found.values()];
