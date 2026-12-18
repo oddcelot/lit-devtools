@@ -83,8 +83,10 @@ and leaves standard elements to the editor's own HTML support.
 
 An event's type comes from the dispatch when no `@fires {Type}` names one:
 `CustomEvent<T>`'s type argument, else the shape of the `detail` object,
-each key typed by the field it reads or the literal it holds. What can't be
-told without a type checker is `unknown`.
+each key typed by the field it reads or the literal it holds. The event can
+be built in the dispatch, in a `const` in the class, or in a method of the
+class that returns it: `this.dispatchEvent(this.makeChange(option))`. What
+can't be told without a type checker is `unknown`.
 
 ## JSX, Astro and MDX
 

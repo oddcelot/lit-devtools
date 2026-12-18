@@ -217,7 +217,10 @@ then, or when `tsc` can't read the tsconfig.
   a module whose name says `directive`, isn't checked, because Lit's types
   let any directive result through. `live(x)` and an attribute's
   `ifDefined(x)` hand `x` on, so `x` is checked instead, `undefined`
-  allowed for `ifDefined`. An element's type
+  allowed for `ifDefined`. Each branch of `a ? b : c` is checked by itself,
+  so in `style=${on ? styleMap(s) : nothing}` only `nothing` is checked. A
+  component's own event that its docs give no type takes any listener,
+  instead of one for the DOM's event of that name. An element's type
   parameters read as `any`, so a generic element such as
   `<lit-virtualizer>` takes any `items`.
 - **Monorepos.** From the workspace's root (a `pnpm-workspace.yaml` or
