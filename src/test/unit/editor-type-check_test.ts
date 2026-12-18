@@ -60,6 +60,26 @@ describe('shadowSource', () => {
     expect(shadow.text).toContain('title=${defined(__litAttrMaybe((t)))}');
   });
 
+  test('each branch of a conditional is checked on its own, a directive left alone', async () => {
+    const code = `
+      import {live} from 'lit/directives/live.js';
+      import {styleMap} from 'lit/directives/style-map.js';
+      html\`<input style=\${g ? styleMap(s) : nothing}
+        .value=\${a ? live(v) : (b ? w : x)} title=\${t ? 'on' : n}>\`;
+    `;
+    const shadow = (await shadowOf(code))!;
+    expect(shadow.text).toContain(
+      'style=${g ? styleMap(s) : __litAttr((nothing))}'
+    );
+    expect(shadow.text).toContain(
+      ".value=${a ? live(__litProp<'input', 'value'>((v))) : (b ? __litProp<'input', 'value'>((w)) : __litProp<'input', 'value'>((x)))}"
+    );
+    expect(shadow.text).toContain(
+      "title=${t ? __litAttr(('on')) : __litAttr((n))}"
+    );
+    expect(wrapAt(shadow.wraps, code.indexOf('w :'))?.name).toBe('value');
+  });
+
   test('nothing to check, no copy', async () => {
     expect(await shadowOf('html`<p>${text}</p>`;')).toBeUndefined();
   });

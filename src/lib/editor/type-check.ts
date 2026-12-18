@@ -22,7 +22,8 @@
  * Lit's `DirectiveResult` loses its members when Lit's types are built, so
  * it would accept anything; a call to a directive (`classMap(…)`) is left
  * unwrapped instead. `live(x)` and an attribute's `ifDefined(x)` pass `x`
- * on, so `x` is wrapped.
+ * on, so `x` is wrapped. Each branch of `a ? b : c` is wrapped on its own,
+ * so `g ? styleMap(s) : nothing` checks `nothing` only.
  */
 
 import {type Node, child, nodes} from '../component-docs/ast.js';
@@ -156,50 +157,80 @@ const callFor = (
   }
 };
 
-/** The first argument of the call an expression is, as offsets into `code`. */
-const firstArgument = (
-  code: string,
-  start: number,
-  end: number
-): {start: number; end: number} | undefined => {
+interface Range {
+  start: number;
+  end: number;
+}
+
+/**
+ * The expression at `start`–`end` of `code`, parentheses taken off. Its
+ * nodes' offsets are one past the source's: `parsed + offset - 1`.
+ */
+const expressionAt = (code: string, {start, end}: Range): Node | undefined => {
   let program: Node;
   try {
     program = parseModule(`(${code.slice(start, end)});`, 'binding.ts');
   } catch {
     return undefined;
   }
-  let call = child(nodes(program.body)[0], 'expression');
-  while (call?.type === 'ParenthesizedExpression') {
-    call = child(call, 'expression');
+  let expression = child(nodes(program.body)[0], 'expression');
+  while (expression?.type === 'ParenthesizedExpression') {
+    expression = child(expression, 'expression');
   }
-  const argument = nodes(call?.arguments)[0];
+  return expression;
+};
+
+/** A node of `expressionAt`'s, as offsets into `code`. */
+const rangeOf = (node: Node, {start}: Range): Range => ({
+  start: start + node.start - 1,
+  end: start + node.end - 1,
+});
+
+/** The first argument of the call an expression is, as offsets into `code`. */
+const firstArgument = (code: string, range: Range): Range | undefined => {
+  const argument = nodes(expressionAt(code, range)?.arguments)[0];
   return argument && argument.type !== 'SpreadElement'
-    ? {start: start + argument.start - 1, end: start + argument.end - 1}
+    ? rangeOf(argument, range)
     : undefined;
 };
 
 /**
- * What of a binding's expression is checked. A call to a directive isn't,
- * except `live(x)`, which hands `x` on as it is, and `ifDefined(x)` on an
- * attribute, which hands it on or leaves the attribute out: `x` then may
- * also be `undefined` (`maybe`).
+ * Where the value can come from: each branch of `a ? b : c`, nested ones
+ * too, else the whole expression.
  */
-const checkedRange = (
+const branchesOf = (code: string, range: Range): Range[] => {
+  if (!code.slice(range.start, range.end).includes('?')) return [range];
+  const expression = expressionAt(code, range);
+  if (expression?.type !== 'ConditionalExpression') return [range];
+  return ['consequent', 'alternate'].flatMap((key) => {
+    const branch = child(expression, key);
+    return branch ? branchesOf(code, rangeOf(branch, range)) : [];
+  });
+};
+
+/**
+ * What of a binding's expression is checked, branch by branch. A call to a
+ * directive isn't, except `live(x)`, which hands `x` on as it is, and
+ * `ifDefined(x)` on an attribute, which hands it on or leaves the attribute
+ * out: `x` then may also be `undefined` (`maybe`).
+ */
+const checkedRanges = (
   code: string,
   {attribute, start, end}: TemplateBinding,
   directives: Map<string, Directive>
-): {start: number; end: number; maybe?: true} | undefined => {
-  const callee = calleeOf(code.slice(start, end));
-  const directive =
-    callee === undefined ? undefined : directives.get(callee)?.name;
-  if (directive === undefined) return {start, end};
-  if (directive === 'live') return firstArgument(code, start, end);
-  if (directive === 'ifDefined' && attribute.binding === '') {
-    const argument = firstArgument(code, start, end);
-    return argument && {...argument, maybe: true};
-  }
-  return undefined;
-};
+): (Range & {maybe?: true})[] =>
+  branchesOf(code, {start, end}).flatMap((branch) => {
+    const callee = calleeOf(code.slice(branch.start, branch.end));
+    const directive =
+      callee === undefined ? undefined : directives.get(callee)?.name;
+    if (directive === undefined) return [branch];
+    if (directive === 'live') return firstArgument(code, branch) ?? [];
+    if (directive === 'ifDefined' && attribute.binding === '') {
+      const argument = firstArgument(code, branch);
+      return argument ? [{...argument, maybe: true as const}] : [];
+    }
+    return [];
+  });
 
 /** The shadow copy of a script, or undefined when it has no binding to wrap. */
 export const shadowSource = async (
@@ -213,21 +244,23 @@ export const shadowSource = async (
   const wraps: Wrap[] = [];
   const insertions: Insertion[] = [];
   for (const binding of bindings) {
-    const target = checkedRange(code, binding, directives);
-    if (!target) continue;
+    const targets = checkedRanges(code, binding, directives);
+    if (targets.length === 0) continue;
     const type = await typeArgumentFor(binding, lookup);
-    const call = callFor(binding, type, target.maybe);
-    insertions.push(
-      {at: target.start, text: `${call}((`},
-      {at: target.end, text: '))'}
-    );
-    wraps.push({
-      binding: binding.attribute.binding,
-      name: binding.attribute.name,
-      tag: binding.element.tag,
-      start: target.start,
-      end: target.end,
-    });
+    for (const target of targets) {
+      const call = callFor(binding, type, target.maybe);
+      insertions.push(
+        {at: target.start, text: `${call}((`},
+        {at: target.end, text: '))'}
+      );
+      wraps.push({
+        binding: binding.attribute.binding,
+        name: binding.attribute.name,
+        tag: binding.element.tag,
+        start: target.start,
+        end: target.end,
+      });
+    }
   }
   if (wraps.length === 0) return undefined;
   // Stable, so a suffix and a prefix at one offset keep the order they were
