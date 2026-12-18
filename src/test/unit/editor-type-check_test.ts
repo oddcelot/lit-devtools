@@ -179,6 +179,10 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       await mkdir(dirname(join(root, name)), {recursive: true});
       await writeFile(join(root, name), text);
     }
+    // Vitest's browser mode names a test's screenshot folder after the test file.
+    await mkdir(join(root, 'src/__screenshots__/app.test.ts'), {
+      recursive: true,
+    });
     await mkdir(join(root, 'node_modules'));
     for (const dep of ['lit', 'typescript']) {
       await symlink(

@@ -11,7 +11,7 @@
  */
 
 import {spawn} from 'node:child_process';
-import {existsSync, realpathSync} from 'node:fs';
+import {realpathSync, statSync} from 'node:fs';
 import {mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
@@ -149,8 +149,9 @@ const scriptsOf = async (
           SCRIPT_RE.test(file) &&
           !/\.d\.[cm]?ts$/.test(file) &&
           !file.includes(`${path.sep}node_modules${path.sep}`) &&
-          // An editor's unsaved new file is read, but tsc can't open it.
-          existsSync(file)
+          // An editor's unsaved new file is read, but tsc can't open it; a
+          // folder can have a script's name, as Vitest's screenshots do.
+          statSync(file, {throwIfNoEntry: false})?.isFile()
       )
     ),
   ];
