@@ -206,10 +206,12 @@ then, or when `tsc` can't read the tsconfig.
   call that takes what the binding does, and runs `tsc` with a tsconfig
   extending yours. Errors your sources already have are left to `tsc`.
 - **Attributes.** A plain attribute takes text: a string, number or
-  bigint, never `null`, `undefined`, a boolean or an object. On a component,
-  an attribute whose property is a union of string literals takes only
-  those: `size=${this.name}` is reported when `name` is any `string` and
-  `size` is `'small' | 'large'`.
+  bigint, never `null`, `undefined`, a boolean or an object. An ARIA
+  attribute whose values include `true` and `false`, such as `aria-checked`
+  or `aria-expanded`, also takes a boolean, because Lit writes it as that
+  text. On a component, an attribute whose property is a union of string
+  literals takes only those: `size=${this.name}` is reported when `name` is
+  any `string` and `size` is `'small' | 'large'`.
 - **What it skips.** A value that mixes text and expressions,
   `class="a ${b}"`, is text. A call to a directive, anything imported from
   a module whose name says `directive`, isn't checked, because Lit's types

@@ -77,6 +77,8 @@ type __LitTextOf<T> = [T & {}] extends [string]
 declare function __litAttrOf<K extends string, P extends string>(value: __LitTextOf<__LitPropOf<K, P>> | __LitSpecial): void;
 declare function __litAttrMaybe(value: string | number | bigint | null | undefined | __LitSpecial): void;
 declare function __litAttrMaybeOf<K extends string, P extends string>(value: __LitTextOf<__LitPropOf<K, P>> | null | undefined | __LitSpecial): void;
+declare function __litAria(value: string | number | bigint | boolean | __LitSpecial): void;
+declare function __litAriaMaybe(value: string | number | bigint | boolean | null | undefined | __LitSpecial): void;
 declare function __litBool(value: boolean | null | undefined | __LitSpecial): void;
 declare function __litEvent<N extends string, F = __LitNoType>(
   value:
@@ -133,6 +135,30 @@ const typeArgumentFor = (
 };
 
 /**
+ * The ARIA attributes whose values include `true` and `false` (WAI-ARIA
+ * 1.2). Lit writes a boolean as that text, so they take a boolean too.
+ */
+const ARIA_TRUE_FALSE = new Set(
+  [
+    'atomic',
+    'busy',
+    'checked',
+    'current',
+    'disabled',
+    'expanded',
+    'hidden',
+    'invalid',
+    'modal',
+    'multiline',
+    'multiselectable',
+    'pressed',
+    'readonly',
+    'required',
+    'selected',
+  ].map((name) => `aria-${name}`)
+);
+
+/**
  * The call a binding's expression goes into. `known` is a custom event's
  * type for `@`, and for a plain attribute the property it sets, whose type
  * then narrows the text it takes: `'small' | 'large'`, not any string.
@@ -155,8 +181,11 @@ const callFor = (
         ? `__litEvent<${name}, ${known.replace(/\bunknown\b/g, 'any')}>`
         : `__litEvent<${name}>`;
     default: {
-      const text = maybe ? '__litAttrMaybe' : '__litAttr';
-      return known ? `${text}Of<${tag}, ${literal(known)}>` : text;
+      if (known)
+        return `${maybe ? '__litAttrMaybe' : '__litAttr'}Of<${tag}, ${literal(known)}>`;
+      if (ARIA_TRUE_FALSE.has(attribute.name))
+        return maybe ? '__litAriaMaybe' : '__litAria';
+      return maybe ? '__litAttrMaybe' : '__litAttr';
     }
   }
 };

@@ -80,6 +80,21 @@ describe('shadowSource', () => {
     expect(wrapAt(shadow.wraps, code.indexOf('w :'))?.name).toBe('value');
   });
 
+  test('an ARIA attribute that takes "true" and "false" takes a boolean', async () => {
+    const code = `
+      import {ifDefined} from 'lit/directives/if-defined.js';
+      html\`<div aria-checked=\${c} aria-busy=\${ifDefined(b)}
+        aria-label=\${l} data-on=\${d}></div>\`;
+    `;
+    const shadow = (await shadowOf(code))!;
+    expect(shadow.text).toContain('aria-checked=${__litAria((c))}');
+    expect(shadow.text).toContain(
+      'aria-busy=${ifDefined(__litAriaMaybe((b)))}'
+    );
+    expect(shadow.text).toContain('aria-label=${__litAttr((l))}');
+    expect(shadow.text).toContain('data-on=${__litAttr((d))}');
+  });
+
   test('nothing to check, no copy', async () => {
     expect(await shadowOf('html`<p>${text}</p>`;')).toBeUndefined();
   });
@@ -188,7 +203,8 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
             @click=\${(e: MouseEvent) => e} @mousedown=\${hooks.down}
             @change=\${(e: CustomEvent<{at: number}>) => e}
             @took=\${(e: CustomEvent<{thing: string}>) => e}
-            @input=\${(e: CustomEvent<string>) => e}></x-button>
+            @input=\${(e: CustomEvent<string>) => e}
+            aria-pressed=\${this.name === 'on'} data-on=\${this.name === 'on'}></x-button>
             <x-plain .anything=\${1}></x-plain>\`;
         }
       }
@@ -238,6 +254,11 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
           file: 'src/app.ts',
           line: 8,
           message: '`size` takes `"large" | "small"`, but this is `string`.',
+        },
+        {
+          file: 'src/app.ts',
+          line: 13,
+          message: '`data-on` takes text, but this is `boolean`.',
         },
         {
           file: 'src/render.ts',
