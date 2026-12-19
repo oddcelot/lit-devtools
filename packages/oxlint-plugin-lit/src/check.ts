@@ -9,7 +9,7 @@ import {TextDocument} from 'vscode-languageserver-textdocument';
 import type {DiagnosticRule} from '../../../src/lib/editor/config.js';
 import type {Problem} from '../../../src/lib/editor/diagnostics.js';
 import {kindOfFile} from '../../../src/lib/editor/navigation.js';
-import {findWorkspace} from '../../../src/lib/editor/workspace-packages.js';
+import {workspaceRootOf} from '../../../src/lib/editor/workspace-packages.js';
 import {
   type Workspace,
   createWorkspace,
@@ -36,13 +36,15 @@ export interface Checker {
 export const createChecker = (): Checker => {
   const workspaces = new Map<string, Promise<Workspace | undefined>>();
 
+  // Only the root is found for each file: listing a workspace's packages reads
+  // every folder under it, which createWorkspace does once per root.
   const workspaceOf = async (file: string): Promise<Workspace | undefined> => {
-    const layout = await findWorkspace(file);
-    if (!layout) return undefined;
-    let workspace = workspaces.get(layout.root);
+    const root = workspaceRootOf(file);
+    if (root === undefined) return undefined;
+    let workspace = workspaces.get(root);
     if (!workspace) {
-      workspace = createWorkspace(layout.root);
-      workspaces.set(layout.root, workspace);
+      workspace = createWorkspace(root);
+      workspaces.set(root, workspace);
     }
     return workspace;
   };

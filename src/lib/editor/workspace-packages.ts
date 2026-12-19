@@ -112,24 +112,47 @@ const packageAt = (dir: string): WorkspacePackage => {
 };
 
 /**
+ * The nearest folder up from `file` that declares workspace patterns, with
+ * them; else the nearest package's folder, with none.
+ */
+const nearestRoot = (
+  file: string
+): {root: string; patterns?: string[]} | undefined => {
+  const dirs = parents(
+    existsSync(join(file, 'package.json')) ? file : dirname(file)
+  );
+  for (const dir of dirs) {
+    const patterns = patternsIn(dir);
+    if (patterns !== undefined) return {root: dir, patterns};
+  }
+  const own = dirs.find((dir) => existsSync(join(dir, 'package.json')));
+  return own === undefined ? undefined : {root: own};
+};
+
+/**
+ * The root of the workspace `file` belongs to, as `findWorkspace` gives it,
+ * without listing the packages: cheap enough to ask for every file.
+ */
+export const workspaceRootOf = (file: string): string | undefined => {
+  const found = nearestRoot(file);
+  return found && normalizePath(found.root);
+};
+
+/**
  * The workspace `file` (or folder) belongs to: the nearest folder up from it
  * that declares workspace patterns, with every package they match; else the
- * nearest package alone. Undefined outside any package.
+ * nearest package alone. Undefined outside any package. Lists the packages
+ * by reading every folder under the root.
  */
 export const findWorkspace = async (
   file: string
 ): Promise<WorkspaceLayout | undefined> => {
-  const dirs = parents(
-    existsSync(join(file, 'package.json')) ? file : dirname(file)
-  );
-  const root = dirs.find((dir) => patternsIn(dir) !== undefined);
-  if (root === undefined) {
-    const own = dirs.find((dir) => existsSync(join(dir, 'package.json')));
-    return own === undefined
-      ? undefined
-      : {root: normalizePath(own), packages: [packageAt(own)]};
+  const found = nearestRoot(file);
+  if (found === undefined) return undefined;
+  const {root, patterns} = found;
+  if (patterns === undefined) {
+    return {root: normalizePath(root), packages: [packageAt(root)]};
   }
-  const patterns = patternsIn(root) ?? [];
   const include = patterns.filter((p) => !p.startsWith('!')).map(toRegExp);
   const exclude = patterns
     .filter((p) => p.startsWith('!'))
