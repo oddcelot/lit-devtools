@@ -119,6 +119,35 @@ describe('mixins', () => {
     });
   });
 
+  test('a class returned through a type assertion', () => {
+    const found = mixins(`
+      export const FormElement = <T extends Constructor<LitElement>>(superClass: T) => {
+        class FormElement extends superClass {
+          @property() value: string | null = null;
+        }
+        return FormElement as unknown as Constructor<FormElementInterface> & T;
+      };
+      export const Sized = <T extends Base>(superClass: T) =>
+        (class extends superClass {
+          @property() size = 'm';
+        }) as T;
+      export function Toned(superClass) {
+        class Tone extends superClass {
+          @property() tone = 'neutral';
+        }
+        return (Tone satisfies object)!;
+      }
+    `);
+    expect(found.map((mixin) => [mixin.name, mixin.docs.properties])).toEqual([
+      [
+        'FormElement',
+        [expect.objectContaining({name: 'value', type: 'string | null'})],
+      ],
+      ['Sized', [expect.objectContaining({name: 'size'})]],
+      ['Toned', [expect.objectContaining({name: 'tone'})]],
+    ]);
+  });
+
   test('functions that return no class are not mixins', () => {
     expect(
       extractModuleDocs(

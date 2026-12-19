@@ -40,6 +40,21 @@ export const stringLiteral = (node: Node | undefined): string | undefined =>
     ? node.value
     : undefined;
 
+const WRAPPERS = new Set([
+  'ParenthesizedExpression',
+  'TSAsExpression',
+  'TSSatisfiesExpression',
+  'TSTypeAssertion',
+  'TSNonNullExpression',
+]);
+
+/** The expression inside parentheses and type assertions: `x` of `(x as T)!`. */
+export const unwrapped = (node: Node | undefined): Node | undefined => {
+  let inner = node;
+  while (inner && WRAPPERS.has(inner.type)) inner = child(inner, 'expression');
+  return inner;
+};
+
 /**
  * Every node below `node`, depth first. A stack, not recursion: a nested
  * `yield*` passes each node up through every ancestor's generator, which
