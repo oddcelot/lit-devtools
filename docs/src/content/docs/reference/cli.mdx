@@ -166,7 +166,8 @@ and `.tsx` files and their `m`/`c` variants. It skips declaration files,
 dotfiles, `node_modules` and `dist`. Like the option's
 [`exclude`](/reference/options/#manifestexclude), `--exclude` leaves out
 test files unless you name other globs. As with the option's `write`, an
-empty `customElements` field in `package.json` is set to the file it wrote.
+empty `customElements` field in `package.json` is set to the file it wrote,
+when that file is inside the root.
 
 ## lit-devtools check
 

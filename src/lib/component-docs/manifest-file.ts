@@ -71,8 +71,9 @@ export const writeManifestFile = async (
   } catch {
     return;
   }
-  if (pkg.customElements !== undefined) return;
   const field = normalizePath(relative(root, target));
+  // A file outside the package can't be its manifest.
+  if (pkg.customElements !== undefined || field.startsWith('../')) return;
   pkg.customElements = field;
   const indent = /^[ \t]+/m.exec(pkgText)?.[0] ?? '  ';
   await writeFile(pkgPath, `${JSON.stringify(pkg, null, indent)}\n`);

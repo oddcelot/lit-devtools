@@ -1,9 +1,19 @@
 /// <reference types="node" />
-import {mkdir, mkdtemp, realpath, rm, writeFile} from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {afterAll, beforeAll, describe, expect, test} from 'vite-plus/test';
-import {manifestText} from '../../lib/component-docs/manifest-file.js';
+import {
+  manifestText,
+  writeManifestFile,
+} from '../../lib/component-docs/manifest-file.js';
 import {scanSources} from '../../lib/component-docs/scan.js';
 import {DEFAULT_MANIFEST_EXCLUDE} from '../../lib/manifest-options.js';
 
@@ -63,5 +73,30 @@ describe('manifestText', () => {
         ])
       )
     ).toEqual(['x-card']);
+  });
+});
+
+describe('writeManifestFile', () => {
+  test('points package.json at a file inside the package only', async () => {
+    const log: string[] = [];
+    const outside = await realpath(
+      await mkdtemp(join(tmpdir(), 'lit-manifest-out-'))
+    );
+    await writeManifestFile(root, join(outside, 'm.json'), '{}\n', (m) =>
+      log.push(m)
+    );
+    expect(
+      JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+    ).toEqual({name: 'app'});
+    await writeManifestFile(root, 'custom-elements.json', '{}\n', (m) =>
+      log.push(m)
+    );
+    expect(
+      JSON.parse(await readFile(join(root, 'package.json'), 'utf8'))
+    ).toMatchObject({customElements: 'custom-elements.json'});
+    expect(log).toEqual([
+      'set "customElements": "custom-elements.json" in package.json',
+    ]);
+    await rm(outside, {recursive: true, force: true});
   });
 });
