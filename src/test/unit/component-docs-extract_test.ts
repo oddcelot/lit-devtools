@@ -298,6 +298,23 @@ describe('members', () => {
     }
   `).docs;
 
+  test('an optional field may be undefined; a union over lines is one line', () => {
+    const {properties} = only(`
+      class X extends LitElement {
+        @property() icon?: IconName;
+        @property() maybe?: string | undefined;
+        @property() placement:
+          | 'top'
+          | 'bottom' = 'top';
+      }
+    `).docs;
+    expect(properties.map((p) => p.type)).toEqual([
+      'IconName | undefined',
+      'string | undefined',
+      "'top' | 'bottom'",
+    ]);
+  });
+
   test('only public instance fields and accessors', () => {
     expect(docs.properties.map((p) => p.name)).toEqual([
       'size',

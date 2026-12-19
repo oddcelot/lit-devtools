@@ -173,10 +173,22 @@ const memberType = (
   doc: JsDoc | undefined,
   reactive: Reactive | undefined
 ): string | undefined =>
-  sliceOf(code, annotationOf(member)) ??
+  annotatedType(code, member) ??
   jsDocType(doc) ??
   reactive?.type ??
   literalType(initializerOf(code, member));
+
+/**
+ * An annotation as one line, without a union's leading `|`, and with
+ * `| undefined` when the field is optional, as TypeScript reads `icon?: Icon`.
+ */
+const annotatedType = (code: string, member: Node): string | undefined => {
+  const text = sliceOf(code, annotationOf(member))
+    ?.replace(/\s*\n\s*/g, ' ')
+    .replace(/^\| /, '');
+  if (text === undefined || member.optional !== true) return text;
+  return /\bundefined\b/.test(text) ? text : `${text} | undefined`;
+};
 
 /** One member's entry, or `undefined` when it isn't public API. */
 const memberEntry = (
