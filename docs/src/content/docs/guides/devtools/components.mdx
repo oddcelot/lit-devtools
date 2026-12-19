@@ -378,7 +378,8 @@ declare, or fill in the description and type of one it does. `@tag x-y` names
 the tag of a class the module doesn't register, and `@default` on a property
 gives the default it has no initializer for. An event the class
 dispatches itself, as `this.dispatchEvent(new CustomEvent('pick'))`, is listed
-even without a `@fires` tag. A property's comment
+even without a `@fires` tag, also when a `const` or a method of the class
+builds it. A property's comment
 gives its description and `@deprecated`, its type annotation the type, its
 initializer the default, and `@property()` the attribute it maps to.
 `@state()` fields and private, protected, `#private` and static members are

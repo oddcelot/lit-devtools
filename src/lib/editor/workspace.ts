@@ -28,6 +28,7 @@ import {createNodeResolver} from '../component-docs/node-resolver.js';
 import {
   type ConfigProblem,
   type ResolvedLanguageServerConfig,
+  configForFile,
   loadLanguageServerConfig,
 } from './load-config.js';
 import {createPackageAncestors} from '../component-docs/package-ancestors.js';
@@ -100,7 +101,7 @@ export interface Workspace {
   remove(file: string): void;
   /** The package that holds `file`, however the editor reached it. */
   packageOf(file: string): WorkspacePackage | undefined;
-  /** The settings of the package that holds `file`. */
+  /** The settings for `file`: its package's, with the overrides that match it. */
   configOf(file: string): ResolvedLanguageServerConfig | undefined;
   /** Every package's settings problems. */
   problems(): ConfigProblem[];
@@ -371,7 +372,11 @@ const createWorkspaceView = (parts: {
         : {file: resolved.id};
     },
     packageOf: (file) => packageOf(packages, real(file)),
-    configOf: (file) => stateOf(real(file))?.config,
+    configOf(file) {
+      const id = real(file);
+      const state = stateOf(id);
+      return state && configForFile(state.config, relative(state.pkg.dir, id));
+    },
     problems: () => states.flatMap((state) => state.config.problems),
     watched: () => [
       ...new Set(states.flatMap((state) => state.config.watched)),

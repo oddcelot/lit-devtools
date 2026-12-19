@@ -22,7 +22,8 @@
  * Lit's `DirectiveResult` loses its members when Lit's types are built, so
  * it would accept anything; a call to a directive (`classMap(…)`) is left
  * unwrapped instead. `live(x)` and an attribute's `ifDefined(x)` pass `x`
- * on, so `x` is wrapped.
+ * on, so `x` is wrapped. Each branch of `a ? b : c` is wrapped on its own,
+ * so `g ? styleMap(s) : nothing` checks `nothing` only.
  */
 
 import {type Node, child, nodes} from '../component-docs/ast.js';
@@ -47,6 +48,18 @@ type __LitElementOf<K> = K extends keyof HTMLElementTagNameMap
   : K extends keyof SVGElementTagNameMap
     ? SVGElementTagNameMap[K]
     : unknown;
+// Left as they are: built-ins whose members never hold a type parameter.
+type __LitOpaque =
+  | Node
+  | Event
+  | Date
+  | RegExp
+  | Error
+  | Promise<unknown>
+  | Map<unknown, unknown>
+  | Set<unknown>
+  | ArrayBuffer
+  | ArrayBufferView;
 type __LitLoose<T> = 0 extends 1 & T
   ? T
   : unknown extends T
@@ -56,12 +69,44 @@ type __LitLoose<T> = 0 extends 1 & T
       : T extends readonly (infer U)[]
         ? readonly __LitLoose<U>[]
         : T;
+type __LitPrimitive = string | number | bigint | boolean | symbol | null | undefined;
+type __LitDepth = [never, 0, 1, 2, 3];
+// \`unknown\` reads as \`any\` down to depth \`D\`: in members, array items and
+// callback parameters. A callback becomes a method's type, whose parameters
+// TypeScript compares both ways. Mapping a type loses its name, so a value
+// TypeScript would compare by type arguments is compared member by member:
+// this is only tried before the shallow check, never instead of it. Below
+// depth \`D\` anything passes: a type can hold itself, as a column's renderer
+// params hold the column, and there it would meet \`unknown\` again.
+type __LitDeep<T, D extends number = 4> = 0 extends 1 & T
+  ? T
+  : unknown extends T
+    ? any
+    : [D] extends [never]
+      ? any
+      : T extends __LitPrimitive | __LitOpaque
+        ? T
+        : T extends (...args: infer A) => infer R
+          ? {
+              m(...args: {[I in keyof A]: __LitDeep<A[I], __LitDepth[D]>}): R;
+            }['m']
+          : T extends readonly (infer U)[]
+            ? readonly __LitDeep<U, __LitDepth[D]>[]
+            : {[P in keyof T]: __LitDeep<T[P], __LitDepth[D]>};
 type __LitPropOf<K, P> = P extends keyof __LitElementOf<K> ? __LitLoose<__LitElementOf<K>[P]> : any;
-type __LitEventOf<N, F> = [F] extends [__LitNoType]
-  ? N extends keyof HTMLElementEventMap
-    ? HTMLElementEventMap[N]
-    : any
-  : F;
+type __LitDeepPropOf<K, P> = P extends keyof __LitElementOf<K> ? __LitDeep<__LitElementOf<K>[P]> : any;
+// \`any\` passes \`extends __LitNoType\` too, so it is tested first: a component's
+// own event that its docs give no type for is any, not the DOM's event.
+type __LitEventOf<N, F> = 0 extends 1 & F
+  ? any
+  : [F] extends [__LitNoType]
+    ? N extends keyof HTMLElementEventMap
+      ? HTMLElementEventMap[N]
+      : any
+    : F;
+// The deep check first; the shallow one last, so a value neither takes is
+// reported against the property's own type.
+declare function __litProp<K extends string, P extends string>(value: __LitDeepPropOf<K, P> | __LitSpecial): void;
 declare function __litProp<K extends string, P extends string>(value: __LitPropOf<K, P> | __LitSpecial): void;
 declare function __litAttr(value: string | number | bigint | __LitSpecial): void;
 type __LitTextOf<T> = [T & {}] extends [string]
@@ -72,6 +117,8 @@ type __LitTextOf<T> = [T & {}] extends [string]
 declare function __litAttrOf<K extends string, P extends string>(value: __LitTextOf<__LitPropOf<K, P>> | __LitSpecial): void;
 declare function __litAttrMaybe(value: string | number | bigint | null | undefined | __LitSpecial): void;
 declare function __litAttrMaybeOf<K extends string, P extends string>(value: __LitTextOf<__LitPropOf<K, P>> | null | undefined | __LitSpecial): void;
+declare function __litAria(value: string | number | bigint | boolean | __LitSpecial): void;
+declare function __litAriaMaybe(value: string | number | bigint | boolean | null | undefined | __LitSpecial): void;
 declare function __litBool(value: boolean | null | undefined | __LitSpecial): void;
 declare function __litEvent<N extends string, F = __LitNoType>(
   value:
@@ -128,6 +175,30 @@ const typeArgumentFor = (
 };
 
 /**
+ * The ARIA attributes whose values include `true` and `false` (WAI-ARIA
+ * 1.2). Lit writes a boolean as that text, so they take a boolean too.
+ */
+const ARIA_TRUE_FALSE = new Set(
+  [
+    'atomic',
+    'busy',
+    'checked',
+    'current',
+    'disabled',
+    'expanded',
+    'hidden',
+    'invalid',
+    'modal',
+    'multiline',
+    'multiselectable',
+    'pressed',
+    'readonly',
+    'required',
+    'selected',
+  ].map((name) => `aria-${name}`)
+);
+
+/**
  * The call a binding's expression goes into. `known` is a custom event's
  * type for `@`, and for a plain attribute the property it sets, whose type
  * then narrows the text it takes: `'small' | 'large'`, not any string.
@@ -150,56 +221,89 @@ const callFor = (
         ? `__litEvent<${name}, ${known.replace(/\bunknown\b/g, 'any')}>`
         : `__litEvent<${name}>`;
     default: {
-      const text = maybe ? '__litAttrMaybe' : '__litAttr';
-      return known ? `${text}Of<${tag}, ${literal(known)}>` : text;
+      if (known)
+        return `${maybe ? '__litAttrMaybe' : '__litAttr'}Of<${tag}, ${literal(known)}>`;
+      if (ARIA_TRUE_FALSE.has(attribute.name))
+        return maybe ? '__litAriaMaybe' : '__litAria';
+      return maybe ? '__litAttrMaybe' : '__litAttr';
     }
   }
 };
 
-/** The first argument of the call an expression is, as offsets into `code`. */
-const firstArgument = (
-  code: string,
-  start: number,
-  end: number
-): {start: number; end: number} | undefined => {
+interface Range {
+  start: number;
+  end: number;
+}
+
+/**
+ * The expression at `start`–`end` of `code`, parentheses taken off. Its
+ * nodes' offsets are one past the source's: `parsed + offset - 1`.
+ */
+const expressionAt = (code: string, {start, end}: Range): Node | undefined => {
   let program: Node;
   try {
     program = parseModule(`(${code.slice(start, end)});`, 'binding.ts');
   } catch {
     return undefined;
   }
-  let call = child(nodes(program.body)[0], 'expression');
-  while (call?.type === 'ParenthesizedExpression') {
-    call = child(call, 'expression');
+  let expression = child(nodes(program.body)[0], 'expression');
+  while (expression?.type === 'ParenthesizedExpression') {
+    expression = child(expression, 'expression');
   }
-  const argument = nodes(call?.arguments)[0];
+  return expression;
+};
+
+/** A node of `expressionAt`'s, as offsets into `code`. */
+const rangeOf = (node: Node, {start}: Range): Range => ({
+  start: start + node.start - 1,
+  end: start + node.end - 1,
+});
+
+/** The first argument of the call an expression is, as offsets into `code`. */
+const firstArgument = (code: string, range: Range): Range | undefined => {
+  const argument = nodes(expressionAt(code, range)?.arguments)[0];
   return argument && argument.type !== 'SpreadElement'
-    ? {start: start + argument.start - 1, end: start + argument.end - 1}
+    ? rangeOf(argument, range)
     : undefined;
 };
 
 /**
- * What of a binding's expression is checked. A call to a directive isn't,
- * except `live(x)`, which hands `x` on as it is, and `ifDefined(x)` on an
- * attribute, which hands it on or leaves the attribute out: `x` then may
- * also be `undefined` (`maybe`).
+ * Where the value can come from: each branch of `a ? b : c`, nested ones
+ * too, else the whole expression.
  */
-const checkedRange = (
+const branchesOf = (code: string, range: Range): Range[] => {
+  if (!code.slice(range.start, range.end).includes('?')) return [range];
+  const expression = expressionAt(code, range);
+  if (expression?.type !== 'ConditionalExpression') return [range];
+  return ['consequent', 'alternate'].flatMap((key) => {
+    const branch = child(expression, key);
+    return branch ? branchesOf(code, rangeOf(branch, range)) : [];
+  });
+};
+
+/**
+ * What of a binding's expression is checked, branch by branch. A call to a
+ * directive isn't, except `live(x)`, which hands `x` on as it is, and
+ * `ifDefined(x)` on an attribute, which hands it on or leaves the attribute
+ * out: `x` then may also be `undefined` (`maybe`).
+ */
+const checkedRanges = (
   code: string,
   {attribute, start, end}: TemplateBinding,
   directives: Map<string, Directive>
-): {start: number; end: number; maybe?: true} | undefined => {
-  const callee = calleeOf(code.slice(start, end));
-  const directive =
-    callee === undefined ? undefined : directives.get(callee)?.name;
-  if (directive === undefined) return {start, end};
-  if (directive === 'live') return firstArgument(code, start, end);
-  if (directive === 'ifDefined' && attribute.binding === '') {
-    const argument = firstArgument(code, start, end);
-    return argument && {...argument, maybe: true};
-  }
-  return undefined;
-};
+): (Range & {maybe?: true})[] =>
+  branchesOf(code, {start, end}).flatMap((branch) => {
+    const callee = calleeOf(code.slice(branch.start, branch.end));
+    const directive =
+      callee === undefined ? undefined : directives.get(callee)?.name;
+    if (directive === undefined) return [branch];
+    if (directive === 'live') return firstArgument(code, branch) ?? [];
+    if (directive === 'ifDefined' && attribute.binding === '') {
+      const argument = firstArgument(code, branch);
+      return argument ? [{...argument, maybe: true as const}] : [];
+    }
+    return [];
+  });
 
 /** The shadow copy of a script, or undefined when it has no binding to wrap. */
 export const shadowSource = async (
@@ -213,21 +317,23 @@ export const shadowSource = async (
   const wraps: Wrap[] = [];
   const insertions: Insertion[] = [];
   for (const binding of bindings) {
-    const target = checkedRange(code, binding, directives);
-    if (!target) continue;
+    const targets = checkedRanges(code, binding, directives);
+    if (targets.length === 0) continue;
     const type = await typeArgumentFor(binding, lookup);
-    const call = callFor(binding, type, target.maybe);
-    insertions.push(
-      {at: target.start, text: `${call}((`},
-      {at: target.end, text: '))'}
-    );
-    wraps.push({
-      binding: binding.attribute.binding,
-      name: binding.attribute.name,
-      tag: binding.element.tag,
-      start: target.start,
-      end: target.end,
-    });
+    for (const target of targets) {
+      const call = callFor(binding, type, target.maybe);
+      insertions.push(
+        {at: target.start, text: `${call}((`},
+        {at: target.end, text: '))'}
+      );
+      wraps.push({
+        binding: binding.attribute.binding,
+        name: binding.attribute.name,
+        tag: binding.element.tag,
+        start: target.start,
+        end: target.end,
+      });
+    }
   }
   if (wraps.length === 0) return undefined;
   // Stable, so a suffix and a prefix at one offset keep the order they were
@@ -311,6 +417,9 @@ export const parseTscOutput = (output: string): TscDiagnostic[] => {
 const ARGUMENT_RE =
   /^Argument of type '(.*)' is not assignable to parameter of type '(.*)'\.$/;
 
+const OVERLOAD_RE =
+  /^(?:No overload matches this call|The last overload gave the following error)\.$/;
+
 const takes = (wrap: Wrap, expected: string): string => {
   switch (wrap.binding) {
     case '.':
@@ -338,6 +447,15 @@ export const bindingMessage = (
   wrap: Wrap,
   diagnostic: TscDiagnostic
 ): string => {
+  if (diagnostic.code === 2769) {
+    // A property's call has a deep overload first: the last one's error is
+    // the one the property's own type gives.
+    const message = diagnostic.message.filter(
+      (line) => !OVERLOAD_RE.test(line)
+    );
+    const code = ARGUMENT_RE.test(message[0] ?? '') ? 2345 : 2322;
+    return bindingMessage(wrap, {...diagnostic, code, message});
+  }
   const [first, ...rest] = diagnostic.message;
   const argument = diagnostic.code === 2345 && ARGUMENT_RE.exec(first);
   if (!argument) return `\`${wrap.name}\`: ${diagnostic.message.join(' ')}`;

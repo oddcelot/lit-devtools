@@ -11,7 +11,7 @@
  */
 
 import {spawn} from 'node:child_process';
-import {existsSync, realpathSync} from 'node:fs';
+import {realpathSync, statSync} from 'node:fs';
 import {mkdir, readFile, readdir, rm, writeFile} from 'node:fs/promises';
 import {createRequire} from 'node:module';
 import path from 'node:path';
@@ -33,6 +33,7 @@ import {
   toSource,
   wrapAt,
 } from './type-check.js';
+import type {Severity} from './config.js';
 import type {Workspace} from './workspace.js';
 
 export interface BindingTypeProblem {
@@ -44,6 +45,8 @@ export interface BindingTypeProblem {
   line: number;
   column: number;
   message: string;
+  /** The `binding-type` severity for its file, overrides applied. */
+  severity: Exclude<Severity, 'off'>;
 }
 
 export interface BindingTypeCheck {
@@ -112,6 +115,7 @@ const runTsc = (root: string, project: string): Promise<string> =>
 
 interface Copy {
   source: string;
+  severity: Exclude<Severity, 'off'>;
   code: string;
   shadow: Shadow;
   /** Whether a `lit-ignore` comment silences a problem at an offset. */
@@ -149,8 +153,9 @@ const scriptsOf = async (
           SCRIPT_RE.test(file) &&
           !/\.d\.[cm]?ts$/.test(file) &&
           !file.includes(`${path.sep}node_modules${path.sep}`) &&
-          // An editor's unsaved new file is read, but tsc can't open it.
-          existsSync(file)
+          // An editor's unsaved new file is read, but tsc can't open it; a
+          // folder can have a script's name, as Vitest's screenshots do.
+          statSync(file, {throwIfNoEntry: false})?.isFile()
       )
     ),
   ];
@@ -171,23 +176,27 @@ const shadowCopies = async (
 ): Promise<Copy[]> => {
   const copies: Copy[] = [];
   for (const source of scripts) {
+    const severity =
+      workspace.configOf(source)?.diagnostics['binding-type'] ?? 'error';
+    if (severity === 'off') continue;
     const code = await readFile(source, 'utf8');
     const kind = kindOfFile(source);
     const templateTags = workspace.configOf(source)?.templateTags;
     const shadow = await shadowSource(
       {file: source, code, kind, templateTags},
       {
-        // The component's own event first, so its `change` isn't the DOM's;
-        // the DOM's own events are left to HTMLElementEventMap.
-        eventType: async (tag, name) =>
-          asEventType(
-            (await workspace.get(source, tag))?.events.find(
-              (entry) => entry.name === name
-            )?.type ??
-              (name in DOM_EVENT_TYPES
-                ? undefined
-                : await eventTypeOf(workspace, source, tag, name))
-          ),
+        // The component's own event first, so its `change` isn't the DOM's,
+        // even when its docs give it no type; the DOM's own events are left
+        // to HTMLElementEventMap.
+        eventType: async (tag, name) => {
+          const own = (await workspace.get(source, tag))?.events.find(
+            (entry) => entry.name === name
+          );
+          if (own) return asEventType(own.type) ?? 'any';
+          return name in DOM_EVENT_TYPES
+            ? undefined
+            : asEventType(await eventTypeOf(workspace, source, tag, name));
+        },
         propertyOf: async (tag, name) =>
           (await workspace.get(source, tag))?.attributes.find(
             (entry) => entry.name === name
@@ -195,7 +204,7 @@ const shadowCopies = async (
       }
     );
     const suppressed = suppressionsOf(code, kind, templateTags);
-    if (shadow) copies.push({source, code, shadow, suppressed});
+    if (shadow) copies.push({source, severity, code, shadow, suppressed});
   }
   return copies;
 };
@@ -299,7 +308,7 @@ const problemsIn = (
   for (const d of diagnostics) {
     const copy = byCopy.get(path.resolve(root, d.file));
     if (!copy) continue;
-    const {shadow, source, code} = copy;
+    const {shadow, source, code, severity} = copy;
     const inCopy = offsetAt(shadow.text, d.line, d.column);
     // An error in the inserted call, such as a name the docs' event type
     // uses that the file doesn't import, is the wrapping's, not the code's.
@@ -314,6 +323,7 @@ const problemsIn = (
       end: wrap.end,
       ...positionAt(code, offset),
       message: bindingMessage(wrap, d),
+      severity,
     });
   }
   return problems;

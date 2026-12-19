@@ -77,9 +77,10 @@ const printBindingCheck = (
         `weren't checked: ${unmapped.join(', ')}`
     );
   }
-  for (const {file, line, column, message} of problems) {
+  for (const {file, line, column, message, severity} of problems) {
     const at = `${path.relative(process.cwd(), file)}:${line}:${column}`;
-    console.log(`${at}  ${message}  binding-type`);
+    const level = severity === 'error' ? '' : ` (${severity})`;
+    console.log(`${at}  ${message}  binding-type${level}`);
   }
   console.log(
     `${prefix}${plural(problems.length, 'binding problem')} in ` +
@@ -88,8 +89,8 @@ const printBindingCheck = (
 };
 
 /** Whether a package's check fails the run: a problem at `error`, or a tsconfig tsc can't read. */
-const failsRun = (severity, {problems, notes}) =>
-  (severity === 'error' && problems.length > 0) || notes.length > 0;
+const failsRun = ({problems, notes}) =>
+  problems.some((problem) => problem.severity === 'error') || notes.length > 0;
 
 /** A package's lines start with its folder when several are checked. */
 const prefixFor = (checks, dir, path) =>
@@ -98,13 +99,13 @@ const prefixFor = (checks, dir, path) =>
     : '[lit-devtools] ';
 
 /** One package's result; true when it fails the run. */
-const printPackageCheck = ({severity, result}, path, prefix) => {
+const printPackageCheck = ({result}, path, prefix) => {
   if (!result) {
     console.log(`${prefix}binding-type is off in the settings`);
     return false;
   }
   printBindingCheck(result, path, prefix);
-  return failsRun(severity, result);
+  return failsRun(result);
 };
 
 /** Every package's result; true when one fails the run. */
@@ -120,8 +121,8 @@ const printPackageChecks = (checks, path) =>
  * `.prop=${…}`, `attr=${…}`, `?bool=${…}` and `@event=${…}` expression,
  * checked by the project's own tsc against what the element takes, in the
  * package `root` is in, or every package from a monorepo's root. Each
- * package's `binding-type` severity applies: `off` skips it, and only
- * `error` fails the run.
+ * file's `binding-type` severity applies, overrides included: `off` skips
+ * it, and only a problem at `error` fails the run.
  */
 const bindingCheck = async (root, project) => {
   const [{createWorkspace}, {checkPackages}, path] = await Promise.all([

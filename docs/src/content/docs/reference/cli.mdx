@@ -206,18 +206,27 @@ then, or when `tsc` can't read the tsconfig.
   call that takes what the binding does, and runs `tsc` with a tsconfig
   extending yours. Errors your sources already have are left to `tsc`.
 - **Attributes.** A plain attribute takes text: a string, number or
-  bigint, never `null`, `undefined`, a boolean or an object. On a component,
-  an attribute whose property is a union of string literals takes only
-  those: `size=${this.name}` is reported when `name` is any `string` and
-  `size` is `'small' | 'large'`.
+  bigint, never `null`, `undefined`, a boolean or an object. An ARIA
+  attribute whose values include `true` and `false`, such as `aria-checked`
+  or `aria-expanded`, also takes a boolean, because Lit writes it as that
+  text. On a component, an attribute whose property is a union of string
+  literals takes only those: `size=${this.name}` is reported when `name` is
+  any `string` and `size` is `'small' | 'large'`.
 - **What it skips.** A value that mixes text and expressions,
   `class="a ${b}"`, is text. A call to a directive, anything imported from
   a module whose name says `directive`, isn't checked, because Lit's types
   let any directive result through. `live(x)` and an attribute's
   `ifDefined(x)` hand `x` on, so `x` is checked instead, `undefined`
-  allowed for `ifDefined`. An element's type
+  allowed for `ifDefined`. Each branch of `a ? b : c` is checked by itself,
+  so in `style=${on ? styleMap(s) : nothing}` only `nothing` is checked. A
+  component's own event that its docs give no type takes any listener,
+  instead of one for the DOM's event of that name. An element's type
   parameters read as `any`, so a generic element such as
-  `<lit-virtualizer>` takes any `items`.
+  `<lit-virtualizer>` takes any `items`. So does `unknown` deeper in a
+  property's type: a property typed `ColumnDef<unknown>` takes a
+  `ColumnDef<Row>`, also when a callback in it takes the row. A value that
+  fails the property's type passes if it fits with `unknown` read as `any`
+  down to four levels, and below that level nothing is checked.
 - **Monorepos.** From the workspace's root (a `pnpm-workspace.yaml` or
   `workspaces` in `package.json`), every package is checked, each with its
   own settings and tsconfig, and each gets its summary line. A file belongs

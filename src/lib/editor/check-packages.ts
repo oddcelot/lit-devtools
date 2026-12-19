@@ -2,7 +2,8 @@
  * `lit-devtools check` over the packages a folder holds: the package it's
  * in, or, from a monorepo's root, every package of the workspace, each
  * with its own settings and tsconfig. A package whose `binding-type` rule
- * is off is skipped; one with no bindings reports nothing.
+ * is off, with no override that turns it on, is skipped; one with no
+ * bindings reports nothing.
  */
 
 import {realpathSync} from 'node:fs';
@@ -42,11 +43,14 @@ export const checkPackages = async (
   const dirs = packagesToCheck(workspace, dir);
   const checks: PackageCheck[] = [];
   for (const pkg of dirs) {
-    const severity =
-      workspace.configOf(path.join(pkg, 'package.json'))?.diagnostics[
-        'binding-type'
-      ] ?? 'error';
-    if (severity === 'off') {
+    const config = workspace.configOf(path.join(pkg, 'package.json'));
+    const severity = config?.diagnostics['binding-type'] ?? 'error';
+    // An override can turn the rule on again for some of its files.
+    const onSomewhere = config?.overrides.some((override) => {
+      const set = override.diagnostics['binding-type'];
+      return set !== undefined && set !== 'off';
+    });
+    if (severity === 'off' && !onSomewhere) {
       checks.push({dir: pkg, severity});
       continue;
     }

@@ -599,6 +599,31 @@ describe('dispatched events', () => {
     ]);
   });
 
+  test("an event made by the class's own method or held in a const", () => {
+    const cls = only(`
+      class X extends LitElement {
+        private make<T>(value: T) {
+          return new CustomEvent<Detail<T>>('change', {detail: {value}});
+        }
+        #closed() {
+          return new Event('close');
+        }
+        pick() {
+          this.dispatchEvent(this.make(1));
+          this.dispatchEvent(this.#closed());
+          const ready = new CustomEvent('ready', {detail: 1});
+          this.dispatchEvent(ready);
+          this.dispatchEvent(this.missing());
+        }
+      }
+    `);
+    expect(cls.docs.events).toEqual([
+      {name: 'change', type: 'CustomEvent<Detail<T>>'},
+      {name: 'close', type: 'Event'},
+      {name: 'ready', type: 'CustomEvent<number>'},
+    ]);
+  });
+
   test('a typed @fires tag keeps its type', () => {
     const cls = only(`
       /** @fires {CustomEvent<Item>} add - Added. */

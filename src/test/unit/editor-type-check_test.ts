@@ -60,6 +60,41 @@ describe('shadowSource', () => {
     expect(shadow.text).toContain('title=${defined(__litAttrMaybe((t)))}');
   });
 
+  test('each branch of a conditional is checked on its own, a directive left alone', async () => {
+    const code = `
+      import {live} from 'lit/directives/live.js';
+      import {styleMap} from 'lit/directives/style-map.js';
+      html\`<input style=\${g ? styleMap(s) : nothing}
+        .value=\${a ? live(v) : (b ? w : x)} title=\${t ? 'on' : n}>\`;
+    `;
+    const shadow = (await shadowOf(code))!;
+    expect(shadow.text).toContain(
+      'style=${g ? styleMap(s) : __litAttr((nothing))}'
+    );
+    expect(shadow.text).toContain(
+      ".value=${a ? live(__litProp<'input', 'value'>((v))) : (b ? __litProp<'input', 'value'>((w)) : __litProp<'input', 'value'>((x)))}"
+    );
+    expect(shadow.text).toContain(
+      "title=${t ? __litAttr(('on')) : __litAttr((n))}"
+    );
+    expect(wrapAt(shadow.wraps, code.indexOf('w :'))?.name).toBe('value');
+  });
+
+  test('an ARIA attribute that takes "true" and "false" takes a boolean', async () => {
+    const code = `
+      import {ifDefined} from 'lit/directives/if-defined.js';
+      html\`<div aria-checked=\${c} aria-busy=\${ifDefined(b)}
+        aria-label=\${l} data-on=\${d}></div>\`;
+    `;
+    const shadow = (await shadowOf(code))!;
+    expect(shadow.text).toContain('aria-checked=${__litAria((c))}');
+    expect(shadow.text).toContain(
+      'aria-busy=${ifDefined(__litAriaMaybe((b)))}'
+    );
+    expect(shadow.text).toContain('aria-label=${__litAttr((l))}');
+    expect(shadow.text).toContain('data-on=${__litAttr((d))}');
+  });
+
   test('nothing to check, no copy', async () => {
     expect(await shadowOf('html`<p>${text}</p>`;')).toBeUndefined();
   });
@@ -103,6 +138,20 @@ test('bindingMessage says it in the binding’s terms', () => {
       ],
     })
   ).toBe('`.size` takes `"a" | "b"`, but this is `string`.');
+  // A property's call has two overloads: the last one's error is reported.
+  expect(
+    bindingMessage(wrap, {
+      file: '',
+      line: 1,
+      column: 1,
+      code: 2769,
+      message: [
+        'No overload matches this call.',
+        'The last overload gave the following error.',
+        'Argument of type \'string\' is not assignable to parameter of type \'symbol | "a" | "b"\'.',
+      ],
+    })
+  ).toBe('`.size` takes `"a" | "b"`, but this is `string`.');
 });
 
 describe('checkBindingTypes, with the repo’s TypeScript', () => {
@@ -113,6 +162,20 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
 
   const files: Record<string, string> = {
     'package.json': '{"name": "app", "private": true, "type": "module"}',
+    'lit-devtools.config.json': JSON.stringify({
+      languageServer: {
+        overrides: [
+          {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+          {files: ['src/render.ts'], diagnostics: {'binding-type': 'warning'}},
+        ],
+      },
+    }),
+    // Its binding problem is off by the overrides.
+    'src/x.stories.ts': `
+      import {html} from 'lit';
+      import './x-button.js';
+      export const story = (n: number) => html\`<x-button .size=\${n}></x-button>\`;
+    `,
     'tsconfig.json': JSON.stringify({
       compilerOptions: {
         target: 'es2022',
@@ -131,6 +194,7 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
     'src/x-button.ts': `
       import {LitElement} from 'lit';
       import {customElement, property} from 'lit/decorators.js';
+      /** @fires input - Its own, untyped, so not the DOM's Event. */
       @customElement('x-button')
       export class XButton extends LitElement {
         @property() size: 'small' | 'large' = 'small';
@@ -144,6 +208,33 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       declare global {
         interface HTMLElementTagNameMap { 'x-button': XButton }
       }
+    `,
+    // A property typed with a generic left at its default, `unknown`.
+    'src/x-menu.ts': `
+      import {LitElement} from 'lit';
+      import {customElement, property} from 'lit/decorators.js';
+      export interface Column<T = unknown> {
+        field: string;
+        render?: (params: {data: T; index: number}) => string;
+        rows?: {data: T}[];
+        anchor?: HTMLElement;
+      }
+      @customElement('x-menu')
+      export class XMenu extends LitElement {
+        @property({attribute: false}) column: Column | null = null;
+      }
+      declare global {
+        interface HTMLElementTagNameMap { 'x-menu': XMenu }
+      }
+    `,
+    'src/table.ts': `
+      import {html} from 'lit';
+      import './x-menu.js';
+      import type {Column} from './x-menu.js';
+      export const header = <T>(column: Column<T>) =>
+        html\`<x-menu .column=\${column}></x-menu>\`;
+      export const wrong = (field: number) =>
+        html\`<x-menu .column=\${{field}}></x-menu>\`;
     `,
     // No component here, only a template, and two silenced bindings.
     'src/render.ts': `
@@ -166,7 +257,9 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
           return html\`<x-button .size=\${this.name} size=\${this.name} title=\${this.missing}
             @click=\${(e: MouseEvent) => e} @mousedown=\${hooks.down}
             @change=\${(e: CustomEvent<{at: number}>) => e}
-            @took=\${(e: CustomEvent<{thing: string}>) => e}></x-button>
+            @took=\${(e: CustomEvent<{thing: string}>) => e}
+            @input=\${(e: CustomEvent<string>) => e}
+            aria-pressed=\${this.name === 'on'} data-on=\${this.name === 'on'}></x-button>
             <x-plain .anything=\${1}></x-plain>\`;
         }
       }
@@ -179,6 +272,10 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       await mkdir(dirname(join(root, name)), {recursive: true});
       await writeFile(join(root, name), text);
     }
+    // Vitest's browser mode names a test's screenshot folder after the test file.
+    await mkdir(join(root, 'src/__screenshots__/app.test.ts'), {
+      recursive: true,
+    });
     await mkdir(join(root, 'node_modules'));
     for (const dep of ['lit', 'typescript']) {
       await symlink(
@@ -197,26 +294,43 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       expect(result.notes).toEqual([]);
       expect(result.unmapped).toEqual(['x-plain']);
       expect(
-        result.problems.map(({file, line, message}) => ({
+        result.problems.map(({file, line, message, severity}) => ({
           file: file.slice(file.lastIndexOf('/src/') + 1),
           line,
           message,
+          severity,
         }))
       ).toEqual([
         {
           file: 'src/app.ts',
           line: 8,
           message: '`.size` takes `"large" | "small"`, but this is `string`.',
+          severity: 'error',
         },
         {
           file: 'src/app.ts',
           line: 8,
           message: '`size` takes `"large" | "small"`, but this is `string`.',
+          severity: 'error',
+        },
+        {
+          file: 'src/app.ts',
+          line: 13,
+          message: '`data-on` takes text, but this is `boolean`.',
+          severity: 'error',
         },
         {
           file: 'src/render.ts',
           line: 5,
           message: '`.size` takes `"large" | "small"`, but this is `number`.',
+          severity: 'warning',
+        },
+        {
+          file: 'src/table.ts',
+          line: 8,
+          message:
+            "`column`: Type 'number' is not assignable to type 'string'.",
+          severity: 'error',
         },
       ]);
     } finally {
