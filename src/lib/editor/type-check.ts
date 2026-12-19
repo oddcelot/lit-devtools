@@ -48,6 +48,18 @@ type __LitElementOf<K> = K extends keyof HTMLElementTagNameMap
   : K extends keyof SVGElementTagNameMap
     ? SVGElementTagNameMap[K]
     : unknown;
+// Left as they are: built-ins whose members never hold a type parameter.
+type __LitOpaque =
+  | Node
+  | Event
+  | Date
+  | RegExp
+  | Error
+  | Promise<unknown>
+  | Map<unknown, unknown>
+  | Set<unknown>
+  | ArrayBuffer
+  | ArrayBufferView;
 type __LitLoose<T> = 0 extends 1 & T
   ? T
   : unknown extends T
@@ -57,7 +69,32 @@ type __LitLoose<T> = 0 extends 1 & T
       : T extends readonly (infer U)[]
         ? readonly __LitLoose<U>[]
         : T;
+type __LitPrimitive = string | number | bigint | boolean | symbol | null | undefined;
+type __LitDepth = [never, 0, 1, 2, 3];
+// \`unknown\` reads as \`any\` down to depth \`D\`: in members, array items and
+// callback parameters. A callback becomes a method's type, whose parameters
+// TypeScript compares both ways. Mapping a type loses its name, so a value
+// TypeScript would compare by type arguments is compared member by member:
+// this is only tried before the shallow check, never instead of it. Below
+// depth \`D\` anything passes: a type can hold itself, as a column's renderer
+// params hold the column, and there it would meet \`unknown\` again.
+type __LitDeep<T, D extends number = 4> = 0 extends 1 & T
+  ? T
+  : unknown extends T
+    ? any
+    : [D] extends [never]
+      ? any
+      : T extends __LitPrimitive | __LitOpaque
+        ? T
+        : T extends (...args: infer A) => infer R
+          ? {
+              m(...args: {[I in keyof A]: __LitDeep<A[I], __LitDepth[D]>}): R;
+            }['m']
+          : T extends readonly (infer U)[]
+            ? readonly __LitDeep<U, __LitDepth[D]>[]
+            : {[P in keyof T]: __LitDeep<T[P], __LitDepth[D]>};
 type __LitPropOf<K, P> = P extends keyof __LitElementOf<K> ? __LitLoose<__LitElementOf<K>[P]> : any;
+type __LitDeepPropOf<K, P> = P extends keyof __LitElementOf<K> ? __LitDeep<__LitElementOf<K>[P]> : any;
 // \`any\` passes \`extends __LitNoType\` too, so it is tested first: a component's
 // own event that its docs give no type for is any, not the DOM's event.
 type __LitEventOf<N, F> = 0 extends 1 & F
@@ -67,6 +104,9 @@ type __LitEventOf<N, F> = 0 extends 1 & F
       ? HTMLElementEventMap[N]
       : any
     : F;
+// The deep check first; the shallow one last, so a value neither takes is
+// reported against the property's own type.
+declare function __litProp<K extends string, P extends string>(value: __LitDeepPropOf<K, P> | __LitSpecial): void;
 declare function __litProp<K extends string, P extends string>(value: __LitPropOf<K, P> | __LitSpecial): void;
 declare function __litAttr(value: string | number | bigint | __LitSpecial): void;
 type __LitTextOf<T> = [T & {}] extends [string]
@@ -377,6 +417,9 @@ export const parseTscOutput = (output: string): TscDiagnostic[] => {
 const ARGUMENT_RE =
   /^Argument of type '(.*)' is not assignable to parameter of type '(.*)'\.$/;
 
+const OVERLOAD_RE =
+  /^(?:No overload matches this call|The last overload gave the following error)\.$/;
+
 const takes = (wrap: Wrap, expected: string): string => {
   switch (wrap.binding) {
     case '.':
@@ -404,6 +447,15 @@ export const bindingMessage = (
   wrap: Wrap,
   diagnostic: TscDiagnostic
 ): string => {
+  if (diagnostic.code === 2769) {
+    // A property's call has a deep overload first: the last one's error is
+    // the one the property's own type gives.
+    const message = diagnostic.message.filter(
+      (line) => !OVERLOAD_RE.test(line)
+    );
+    const code = ARGUMENT_RE.test(message[0] ?? '') ? 2345 : 2322;
+    return bindingMessage(wrap, {...diagnostic, code, message});
+  }
   const [first, ...rest] = diagnostic.message;
   const argument = diagnostic.code === 2345 && ARGUMENT_RE.exec(first);
   if (!argument) return `\`${wrap.name}\`: ${diagnostic.message.join(' ')}`;

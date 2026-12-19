@@ -222,7 +222,11 @@ then, or when `tsc` can't read the tsconfig.
   component's own event that its docs give no type takes any listener,
   instead of one for the DOM's event of that name. An element's type
   parameters read as `any`, so a generic element such as
-  `<lit-virtualizer>` takes any `items`.
+  `<lit-virtualizer>` takes any `items`. So does `unknown` deeper in a
+  property's type: a property typed `ColumnDef<unknown>` takes a
+  `ColumnDef<Row>`, also when a callback in it takes the row. A value that
+  fails the property's type passes if it fits with `unknown` read as `any`
+  down to four levels, and below that level nothing is checked.
 - **Monorepos.** From the workspace's root (a `pnpm-workspace.yaml` or
   `workspaces` in `package.json`), every package is checked, each with its
   own settings and tsconfig, and each gets its summary line. A file belongs

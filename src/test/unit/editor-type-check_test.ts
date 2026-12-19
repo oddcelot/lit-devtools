@@ -138,6 +138,20 @@ test('bindingMessage says it in the binding’s terms', () => {
       ],
     })
   ).toBe('`.size` takes `"a" | "b"`, but this is `string`.');
+  // A property's call has two overloads: the last one's error is reported.
+  expect(
+    bindingMessage(wrap, {
+      file: '',
+      line: 1,
+      column: 1,
+      code: 2769,
+      message: [
+        'No overload matches this call.',
+        'The last overload gave the following error.',
+        'Argument of type \'string\' is not assignable to parameter of type \'symbol | "a" | "b"\'.',
+      ],
+    })
+  ).toBe('`.size` takes `"a" | "b"`, but this is `string`.');
 });
 
 describe('checkBindingTypes, with the repo’s TypeScript', () => {
@@ -194,6 +208,33 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       declare global {
         interface HTMLElementTagNameMap { 'x-button': XButton }
       }
+    `,
+    // A property typed with a generic left at its default, `unknown`.
+    'src/x-menu.ts': `
+      import {LitElement} from 'lit';
+      import {customElement, property} from 'lit/decorators.js';
+      export interface Column<T = unknown> {
+        field: string;
+        render?: (params: {data: T; index: number}) => string;
+        rows?: {data: T}[];
+        anchor?: HTMLElement;
+      }
+      @customElement('x-menu')
+      export class XMenu extends LitElement {
+        @property({attribute: false}) column: Column | null = null;
+      }
+      declare global {
+        interface HTMLElementTagNameMap { 'x-menu': XMenu }
+      }
+    `,
+    'src/table.ts': `
+      import {html} from 'lit';
+      import './x-menu.js';
+      import type {Column} from './x-menu.js';
+      export const header = <T>(column: Column<T>) =>
+        html\`<x-menu .column=\${column}></x-menu>\`;
+      export const wrong = (field: number) =>
+        html\`<x-menu .column=\${{field}}></x-menu>\`;
     `,
     // No component here, only a template, and two silenced bindings.
     'src/render.ts': `
@@ -283,6 +324,13 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
           line: 5,
           message: '`.size` takes `"large" | "small"`, but this is `number`.',
           severity: 'warning',
+        },
+        {
+          file: 'src/table.ts',
+          line: 8,
+          message:
+            "`column`: Type 'number' is not assignable to type 'string'.",
+          severity: 'error',
         },
       ]);
     } finally {
