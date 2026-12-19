@@ -72,9 +72,12 @@ const printBindingCheck = (
 ) => {
   for (const note of notes) console.error(`${prefix}${note}`);
   if (unmapped.length > 0) {
+    const shown = unmapped.slice(0, 10).join(', ');
+    const more =
+      unmapped.length > 10 ? `, and ${unmapped.length - 10} more` : '';
     console.log(
-      `${prefix}not in HTMLElementTagNameMap, so their properties ` +
-        `weren't checked: ${unmapped.join(', ')}`
+      `${prefix}${plural(unmapped.length, 'component')} not in ` +
+        `HTMLElementTagNameMap, so their properties weren't checked: ${shown}${more}`
     );
   }
   for (const {file, line, column, message, severity} of problems) {

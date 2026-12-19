@@ -459,8 +459,51 @@ export const bindingMessage = (
   const [first, ...rest] = diagnostic.message;
   const argument = diagnostic.code === 2345 && ARGUMENT_RE.exec(first);
   if (!argument) return `\`${wrap.name}\`: ${diagnostic.message.join(' ')}`;
-  const detail = rest.at(-1);
-  const because =
-    detail && wrap.binding === '@' ? ` ${withoutSpecial(detail)}` : '';
-  return `${takes(wrap, withoutSpecial(argument[2]))}, but this is \`${argument[1]}\`.${because}`;
+  const expected = brief(withoutSpecial(argument[2]));
+  return `${takes(wrap, expected)}, ${butThis(wrap, argument[1], rest.at(-1))}`;
+};
+
+/** The members of a union, split where `|` isn't inside brackets or quotes. */
+const unionMembers = (type: string): string[] => {
+  const members: string[] = [];
+  let depth = 0;
+  let quote = '';
+  let start = 0;
+  for (let i = 0; i < type.length; i++) {
+    const c = type[i];
+    if (quote) {
+      if (c === quote && type[i - 1] !== '\\') quote = '';
+    } else if (c === '"' || c === "'" || c === '`') quote = c;
+    else if ('([{<'.includes(c)) depth++;
+    else if (')]}>'.includes(c)) depth--;
+    else if (c === '|' && depth === 0) {
+      members.push(type.slice(start, i).trim());
+      start = i + 1;
+    }
+  }
+  return [...members, type.slice(start).trim()];
+};
+
+/** A long union cut to its first three members: `"a" | "b" | "c" | …`. */
+const brief = (type: string): string => {
+  if (type.length <= 80) return type;
+  const members = unionMembers(type);
+  return members.length > 3 ? `${members.slice(0, 3).join(' | ')} | …` : type;
+};
+
+/** The one value tsc found the binding can't take, when it is an empty one. */
+const EMPTY_VALUE_RE = /^Type '(undefined|null|"")' is not assignable to type /;
+
+/**
+ * The second half of a message: what the value is, or, when tsc names an
+ * empty value as the one that doesn't fit, that it may be that value.
+ */
+const butThis = (wrap: Wrap, actual: string, detail?: string): string => {
+  if (wrap.binding === '@') {
+    return `but this is \`${actual}\`.${detail ? ` ${withoutSpecial(detail)}` : ''}`;
+  }
+  const empty = detail && EMPTY_VALUE_RE.exec(detail)?.[1];
+  return empty && empty !== actual
+    ? `but this may be \`${empty}\`.`
+    : `but this is \`${brief(actual)}\`.`;
 };

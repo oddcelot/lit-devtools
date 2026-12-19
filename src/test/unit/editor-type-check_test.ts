@@ -236,6 +236,24 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       export const wrong = (field: number) =>
         html\`<x-menu .column=\${{field}}></x-menu>\`;
     `,
+    // Values that fit but for `undefined` or `""`, against a long union.
+    'src/x-icon.ts': `
+      import {LitElement, html} from 'lit';
+      import {customElement, property} from 'lit/decorators.js';
+      export type IconName = ${Array.from({length: 40}, (_, i) => `'icon.n${i}'`).join(' | ')};
+      @customElement('x-icon')
+      export class XIcon extends LitElement {
+        @property() name: IconName = 'icon.n0';
+        @property({attribute: false}) size: number = 1;
+      }
+      declare global {
+        interface HTMLElementTagNameMap { 'x-icon': XIcon }
+      }
+      export const icons = (maybe?: IconName, empty?: boolean, n?: number) => html\`
+        <x-icon name=\${maybe}></x-icon>
+        <x-icon name=\${empty ? '' : 'icon.n1'}></x-icon>
+        <x-icon .size=\${n}></x-icon>\`;
+    `,
     // No component here, only a template, and two silenced bindings.
     'src/render.ts': `
       import {html} from 'lit';
@@ -330,6 +348,26 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
           line: 8,
           message:
             "`column`: Type 'number' is not assignable to type 'string'.",
+          severity: 'error',
+        },
+        {
+          file: 'src/x-icon.ts',
+          line: 14,
+          message:
+            '`name` takes `"icon.n0" | "icon.n1" | "icon.n10" | …`, but this may be `undefined`.',
+          severity: 'error',
+        },
+        {
+          file: 'src/x-icon.ts',
+          line: 15,
+          message:
+            '`name` takes `"icon.n0" | "icon.n1" | "icon.n10" | …`, but this is `""`.',
+          severity: 'error',
+        },
+        {
+          file: 'src/x-icon.ts',
+          line: 16,
+          message: '`.size` takes `number`, but this may be `undefined`.',
           severity: 'error',
         },
       ]);
