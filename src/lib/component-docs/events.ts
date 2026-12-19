@@ -17,6 +17,7 @@ import {
   literalType,
   nameOf,
   nodes,
+  nodesOf,
   stringLiteral,
   walk,
 } from './ast.js';
@@ -137,7 +138,8 @@ const eventExpression = (
 ): Node | undefined => {
   if (argument?.type === 'Identifier') {
     const name = nameOf(argument);
-    const holder = [...walk(child(cls, 'body'))].find(
+    const body = child(cls, 'body');
+    const holder = (body ? nodesOf(body) : []).find(
       (node) =>
         node.type === 'VariableDeclarator' && nameOf(child(node, 'id')) === name
     );
@@ -157,7 +159,8 @@ const eventExpression = (
       member.type === 'MethodDefinition' &&
       keyName(child(member, 'key')) === name
   );
-  return [...walk(child(method, 'value'))]
+  const body = child(method, 'value');
+  return (body ? nodesOf(body) : [])
     .filter((node) => node.type === 'ReturnStatement')
     .map((node) => child(node, 'argument'))
     .find((value) => value?.type === 'NewExpression');

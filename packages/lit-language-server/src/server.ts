@@ -73,7 +73,7 @@ import {
   type Severity,
 } from '../../../src/lib/editor/config.js';
 import type {DocumentKind} from '../../../src/lib/editor/markup.js';
-import {findWorkspace} from '../../../src/lib/editor/workspace-packages.js';
+import {workspaceRootOf} from '../../../src/lib/editor/workspace-packages.js';
 import {
   type Workspace,
   createWorkspace,
@@ -213,14 +213,17 @@ export const startServer = (streams?: ServerStreams): Connection => {
     scheduleDiagnostics();
   };
 
-  /** The workspace `file` belongs to, read on first use. */
+  /**
+   * The workspace `file` belongs to, read on first use. Only its root is found
+   * per request: listing the packages reads every folder under it.
+   */
   const workspaceOf = async (file: string): Promise<Workspace | undefined> => {
-    const layout = await findWorkspace(file);
-    if (!layout) return undefined;
-    let workspace = workspaces.get(layout.root);
+    const root = workspaceRootOf(file);
+    if (root === undefined) return undefined;
+    let workspace = workspaces.get(root);
     if (!workspace) {
-      workspace = createWorkspace(layout.root);
-      workspaces.set(layout.root, workspace);
+      workspace = createWorkspace(root);
+      workspaces.set(root, workspace);
       void workspace.then(catchUp);
     }
     return workspace;

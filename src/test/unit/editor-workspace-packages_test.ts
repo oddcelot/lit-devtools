@@ -10,7 +10,10 @@ import {
 import {tmpdir} from 'node:os';
 import {dirname, join} from 'node:path';
 import {afterAll, beforeAll, describe, expect, test} from 'vite-plus/test';
-import {findWorkspace} from '../../lib/editor/workspace-packages.js';
+import {
+  findWorkspace,
+  workspaceRootOf,
+} from '../../lib/editor/workspace-packages.js';
 
 let root: string;
 
@@ -123,6 +126,24 @@ describe('findWorkspace', () => {
       root: solo,
       packages: [{dir: solo, name: 'solo'}],
     });
+    await rm(solo, {recursive: true, force: true});
+  });
+});
+
+describe('workspaceRootOf', () => {
+  test('gives the root findWorkspace gives, without listing packages', async () => {
+    const file = join(root, 'packages/ui/src/x-button.ts');
+    expect(workspaceRootOf(file)).toBe(root);
+    expect(workspaceRootOf(file)).toBe((await findWorkspace(file))?.root);
+    expect(workspaceRootOf(join(root, 'apps/site'))).toBe(root);
+  });
+
+  test('the nearest package outside a workspace, and none outside a package', async () => {
+    const solo = await realpath(await mkdtemp(join(tmpdir(), 'lit-solo-')));
+    await writeFile(join(solo, 'package.json'), '{"name": "solo"}');
+    expect(workspaceRootOf(join(solo, 'src/a.ts'))).toBe(solo);
+    await rm(join(solo, 'package.json'));
+    expect(workspaceRootOf(join(solo, 'src/a.ts'))).toBeUndefined();
     await rm(solo, {recursive: true, force: true});
   });
 });

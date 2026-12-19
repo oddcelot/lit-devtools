@@ -40,17 +40,34 @@ export const stringLiteral = (node: Node | undefined): string | undefined =>
     ? node.value
     : undefined;
 
-/** Every node below `node`, depth first. */
+/**
+ * Every node below `node`, depth first. A stack, not recursion: a nested
+ * `yield*` passes each node up through every ancestor's generator, which
+ * made walking a deep template cost its size times its depth.
+ */
 export function* walk(node: unknown): Generator<Node> {
-  if (Array.isArray(node)) {
-    for (const item of node) yield* walk(item);
-  } else if (isNode(node)) {
-    yield node;
-    for (const key in node) {
-      if (key !== 'parent') yield* walk(node[key]);
-    }
+  const stack: unknown[] = [node];
+  while (stack.length > 0) {
+    const item = stack.pop();
+    if (isNode(item)) yield item;
+    const next = belowIn(item);
+    for (let i = next.length - 1; i >= 0; i--) stack.push(next[i]);
   }
 }
+
+/** What may hold nodes below `item`, in order: an array's items, a node's object fields. */
+const belowIn = (item: unknown): unknown[] => {
+  if (Array.isArray(item)) return item;
+  if (!isNode(item)) return [];
+  const below: unknown[] = [];
+  for (const key in item) {
+    const value = item[key];
+    if (key !== 'parent' && typeof value === 'object' && value !== null) {
+      below.push(value);
+    }
+  }
+  return below;
+};
 
 const everyNode = new WeakMap<Node, Node[]>();
 
