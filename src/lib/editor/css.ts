@@ -81,7 +81,36 @@ export const cssTextOf = (
     text += code.slice(at, region.end);
     at = region.end;
   }
-  return {text: text + blank(code.slice(at)), regions, holeLines};
+  text += blank(code.slice(at));
+  return {text: inRules(text, regions), regions, holeLines};
+};
+
+/**
+ * Whether a template's CSS is declarations alone, as a mixin interpolated
+ * into a rule is: a `;` before any `{`, and no at-rule first.
+ */
+const declarationsAlone = (css: string): boolean => {
+  const body = css.replace(/\/\*[\s\S]*?\*\//g, '').trim();
+  if (body.startsWith('@')) return false;
+  const brace = body.indexOf('{');
+  const semicolon = body.indexOf(';');
+  return semicolon !== -1 && (brace === -1 || semicolon < brace);
+};
+
+/**
+ * Puts each template of declarations alone inside a rule, in the blanks
+ * around it: `x{` over the tag and backtick before it, `}` over the backtick
+ * after it, so nothing moves.
+ */
+const inRules = (text: string, regions: TemplateRegion[]): string => {
+  let out = text;
+  for (const {start, end} of regions) {
+    const before = out.slice(start - 2, start);
+    if (start < 2 || end >= out.length || /\S|\n/.test(before)) continue;
+    if (!declarationsAlone(out.slice(start, end))) continue;
+    out = `${out.slice(0, start - 2)}x{${out.slice(start, end)}}${out.slice(end + 1)}`;
+  }
+  return out;
 };
 
 /** Whether `offset` is CSS: inside a template and outside its holes. */

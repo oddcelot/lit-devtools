@@ -81,3 +81,24 @@ test('runs the costly missing-import check only when it is on', async () => {
 test('reports nothing outside a workspace', async () => {
   expect(await checker.check('/nowhere/app.ts', app)).toEqual([]);
 });
+
+test('a css template of declarations alone reports only its own mistakes', async () => {
+  const file = join(root, 'src/mixins.ts');
+  const code = [
+    "import {css} from 'lit';",
+    'export const fullbleed = () => css`',
+    '  position: absolute;',
+    '  inset: 0;',
+    '`;',
+    'export const typo = () => css`',
+    '  top: 0;',
+    '  colr: red;',
+    '`;',
+    '',
+  ].join('\n');
+  await writeFile(file, code);
+  const problems = await checker.check(file, code);
+  expect(problems.map(({rule, message}) => ({rule, message}))).toEqual([
+    {rule: 'css', message: expect.stringContaining('colr')},
+  ]);
+});
