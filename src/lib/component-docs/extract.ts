@@ -32,6 +32,7 @@ import {
   nodes,
   put,
   stringLiteral,
+  unwrapped,
   walk,
 } from './ast.js';
 import {
@@ -407,16 +408,17 @@ const functionSites = (program: Node): MixinSite[] =>
 /**
  * The class a function returns: its expression body, or what a top-level
  * `return` in its body hands back, a class expression or a class declared in
- * the body by name.
+ * the body by name. Type assertions around it are looked through, as in
+ * `return Mixed as unknown as Constructor<Api> & T`.
  */
 const returnedClass = (fn: Node): Node | undefined => {
-  const body = child(fn, 'body');
+  const body = unwrapped(child(fn, 'body'));
   if (body?.type === 'ClassExpression') return body;
   if (body?.type !== 'BlockStatement') return undefined;
   const statements = nodes(body.body);
   for (const statement of statements) {
     if (statement.type !== 'ReturnStatement') continue;
-    const value = child(statement, 'argument');
+    const value = unwrapped(child(statement, 'argument'));
     if (value?.type === 'ClassExpression') return value;
     if (value?.type !== 'Identifier') continue;
     const name = nameOf(value);
