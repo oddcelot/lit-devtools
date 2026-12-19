@@ -17,6 +17,7 @@ import type {
   DocEntry,
   DocsOrigin,
 } from '../../types/component-docs.js';
+import {typeLine} from './type-line.js';
 
 type Json = Record<string, unknown>;
 
@@ -45,8 +46,11 @@ const sourceText = (value: unknown): string | undefined =>
     ? String(value)
     : text(value);
 
-const typeText = (value: unknown): string | undefined =>
-  isRecord(value) ? text(value.text) : undefined;
+/** A manifest's type text, on one line: libraries write unions over several. */
+const typeText = (value: unknown): string | undefined => {
+  const type = isRecord(value) ? text(value.text) : undefined;
+  return type === undefined ? undefined : typeLine(type);
+};
 
 const inheritedFrom = (value: unknown): string | undefined =>
   isRecord(value) ? text(value.name) : undefined;

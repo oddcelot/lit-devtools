@@ -17,6 +17,7 @@ import {
   stringLiteral,
 } from './ast.js';
 import {type JsDoc, deprecationOf, jsDocBefore, tagText} from './jsdoc.js';
+import {typeLine} from './type-line.js';
 
 /** What `@property()` or a `static properties` entry declares. */
 interface Reactive {
@@ -173,10 +174,21 @@ const memberType = (
   doc: JsDoc | undefined,
   reactive: Reactive | undefined
 ): string | undefined =>
-  sliceOf(code, annotationOf(member)) ??
+  annotatedType(code, member) ??
   jsDocType(doc) ??
   reactive?.type ??
   literalType(initializerOf(code, member));
+
+/**
+ * An annotation as one line, without a union's leading `|`, and with
+ * `| undefined` when the field is optional, as TypeScript reads `icon?: Icon`.
+ */
+const annotatedType = (code: string, member: Node): string | undefined => {
+  const annotation = sliceOf(code, annotationOf(member));
+  const text = annotation === undefined ? undefined : typeLine(annotation);
+  if (text === undefined || member.optional !== true) return text;
+  return /\bundefined\b/.test(text) ? text : `${text} | undefined`;
+};
 
 /** One member's entry, or `undefined` when it isn't public API. */
 const memberEntry = (

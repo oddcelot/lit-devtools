@@ -281,6 +281,10 @@ const main = async () => {
     .option('--out <file>', 'File to write, relative to the root', {
       default: 'custom-elements.json',
     })
+    .option(
+      '--exclude <glob>',
+      'Modules to leave out, relative to the root. Repeatable. Defaults to test files.'
+    )
     .option('--stdout', 'Print the manifest instead of writing it')
     .option('--config <file>', 'Vite config to resolve imports with')
     .option('--no-vite-config', 'Resolve imports without any Vite config')
@@ -288,12 +292,21 @@ const main = async () => {
       // The same reading the plugin's `manifest` option does, over every
       // script under `--src` rather than the modules a build or a page
       // reached. Imports resolve through Vite, so aliases apply.
-      const [{scanSources}, {manifestText, writeManifestFile}, path] =
-        await Promise.all([
-          import('./lib/component-docs/scan.js'),
-          import('./lib/component-docs/manifest-file.js'),
-          import('node:path'),
-        ]);
+      const [
+        {scanSources},
+        {manifestText, writeManifestFile},
+        {DEFAULT_MANIFEST_EXCLUDE},
+        path,
+      ] = await Promise.all([
+        import('./lib/component-docs/scan.js'),
+        import('./lib/component-docs/manifest-file.js'),
+        import('./lib/manifest-options.js'),
+        import('node:path'),
+      ]);
+      const exclude =
+        flags.exclude === undefined
+          ? DEFAULT_MANIFEST_EXCLUDE
+          : [flags.exclude].flat().map(String);
       const dir = path.resolve(String(root));
       const {index, files} = await scanSources({
         root: dir,
@@ -304,7 +317,7 @@ const main = async () => {
             ? {configFile: String(flags.config)}
             : {}),
       });
-      const text = manifestText(index, dir);
+      const text = manifestText(index, dir, undefined, exclude);
       if (flags.stdout) {
         process.stdout.write(text);
         return;

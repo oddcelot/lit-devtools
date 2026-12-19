@@ -38,7 +38,21 @@ export interface ManifestOptions {
    * pages load. Defaults to `['src']`.
    */
   scan?: false | string[];
+
+  /**
+   * Modules left out of every output, as globs relative to Vite's root, such
+   * as `['**\/*.stories.ts']`. Defaults to `DEFAULT_MANIFEST_EXCLUDE`: test
+   * files, whose elements are fixtures, not the package's components.
+   */
+  exclude?: string[];
 }
+
+/** Test files, whose elements are fixtures: left out unless `exclude` says otherwise. */
+export const DEFAULT_MANIFEST_EXCLUDE = [
+  '**/*.test.*',
+  '**/*.spec.*',
+  '**/__tests__/**',
+];
 
 /** Each output's file or path, or `false` when it is off. */
 export interface ResolvedManifest {
@@ -47,6 +61,8 @@ export interface ResolvedManifest {
   write: string | false;
   /** Folders the dev server reads up front; empty for none. */
   scan: string[];
+  /** Globs of the modules no output lists. */
+  exclude: string[];
 }
 
 const FILE = 'custom-elements.json';
@@ -73,5 +89,6 @@ export const resolveManifest = (
     dev: dev === false || dev.startsWith('/') ? dev : `/${dev}`,
     write: output(options.write, false, FILE),
     scan: options.scan === false ? [] : (options.scan ?? ['src']),
+    exclude: options.exclude ?? DEFAULT_MANIFEST_EXCLUDE,
   };
 };

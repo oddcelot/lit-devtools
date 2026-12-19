@@ -13,6 +13,7 @@ import {existsSync, readFileSync} from 'node:fs';
 import {basename, join, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {findViteConfig} from '../component-docs/vite-config.js';
+import {matchesGlob} from '../glob.js';
 import type {LitPluginOptions} from '../options.js';
 import {
   DEFAULT_SEVERITIES,
@@ -214,39 +215,6 @@ const validOverrides = (raw: unknown): DiagnosticsOverride[] =>
         ]
       : []
   );
-
-const GLOB_TOKEN_RE = /\*\*\/|\*\*|\*|\?|\{([^}]*)\}|[.+^$()|[\]\\]/g;
-
-const globSource = (glob: string): string =>
-  glob.replace(GLOB_TOKEN_RE, (token, alternatives?: string) => {
-    if (alternatives !== undefined) {
-      return `(?:${alternatives.split(',').map(globSource).join('|')})`;
-    }
-    switch (token) {
-      case '**/':
-        return '(?:.*/)?';
-      case '**':
-        return '.*';
-      case '*':
-        return '[^/]*';
-      case '?':
-        return '[^/]';
-      default:
-        return `\\${token}`;
-    }
-  });
-
-const globs = new Map<string, RegExp>();
-
-/** Whether a glob matches a `/`-separated path relative to the package. */
-const matchesGlob = (glob: string, file: string): boolean => {
-  let re = globs.get(glob);
-  if (!re) {
-    re = new RegExp(`^${globSource(glob)}$`);
-    globs.set(glob, re);
-  }
-  return re.test(file);
-};
 
 /**
  * The settings for one file of the package, at `file` relative to it:

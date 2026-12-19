@@ -151,6 +151,7 @@ npx lit-devtools manifest --src src --src lib --out dist/custom-elements.json
 | `[root]`           | no         | The project folder; defaults to the current one         |
 | `--src <dir>`      | yes        | Folder to read, relative to the root; defaults to `src` |
 | `--out <file>`     | no         | File to write; defaults to `custom-elements.json`       |
+| `--exclude <glob>` | yes        | Modules to leave out; defaults to test files            |
 | `--stdout`         | no         | Print the manifest instead of writing it                |
 | `--config <file>`  | no         | Vite config to resolve imports with                     |
 | `--no-vite-config` | no         | Resolve imports without any Vite config                 |
@@ -162,8 +163,11 @@ Node and TypeScript do: package `exports`, `.js` specifiers that name a `.ts`
 file, and the `paths` of the nearest `tsconfig.json`. Vite isn't loaded then,
 so the command works in a project that doesn't use it. It reads `.js`, `.ts`, `.jsx`
 and `.tsx` files and their `m`/`c` variants. It skips declaration files,
-dotfiles, `node_modules` and `dist`. As with the option's `write`, an empty
-`customElements` field in `package.json` is set to the file it wrote.
+dotfiles, `node_modules` and `dist`. Like the option's
+[`exclude`](/reference/options/#manifestexclude), `--exclude` leaves out
+test files unless you name other globs. As with the option's `write`, an
+empty `customElements` field in `package.json` is set to the file it wrote,
+when that file is inside the root.
 
 ## lit-devtools check
 
