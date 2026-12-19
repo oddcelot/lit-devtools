@@ -70,6 +70,28 @@ test('a type option that does not fit, or none where one is needed', () => {
   ]);
 });
 
+test('a private field gets @state() suggested before a type option', () => {
+  expect(
+    problemsIn(`
+      @property() private _loading = false;
+      @property() private _entries: Entry[] = [];
+    `)
+      .filter(([rule]) => rule === 'property-type')
+      .map(([rule, text, message]) => [rule, text, message])
+  ).toEqual([
+    [
+      'property-type',
+      '_loading',
+      '`_loading` is private: use `@state()`, which has no attribute to read. Or add `type: Boolean`.',
+    ],
+    [
+      'property-type',
+      '_entries',
+      '`_entries` is private: use `@state()`, which has no attribute to read. Or add `type: Array`.',
+    ],
+  ]);
+});
+
 test('@property on private state, @state on a public field', () => {
   expect(
     problemsIn(`

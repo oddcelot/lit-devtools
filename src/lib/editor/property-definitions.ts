@@ -168,10 +168,15 @@ const typeMessage = (
   name: string,
   annotation: string,
   wanted: Converted,
-  type: string | undefined
+  type: string | undefined,
+  internal: boolean
 ): string => {
   if (type) {
     return `\`type: ${type}\` reads the attribute as ${article(type as Converted)}, but \`${name}\` is \`${annotation}\`.`;
+  }
+  // A private field is internal state: it wants no attribute at all.
+  if (internal) {
+    return `\`${name}\` is private: use \`@state()\`, which has no attribute to read. Or add \`type: ${wanted}\`.`;
   }
   const noAttribute =
     wanted === 'Array' || wanted === 'Object'
@@ -195,7 +200,7 @@ const propertyTypeProblem = (
     rule: 'property-type',
     start: key.start,
     end: key.end,
-    message: typeMessage(name, annotation, wanted, type),
+    message: typeMessage(name, annotation, wanted, type, isPrivate(member)),
   };
 };
 
