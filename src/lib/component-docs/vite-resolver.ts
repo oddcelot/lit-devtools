@@ -35,10 +35,16 @@ const foreignPlugins = async (plugins: PluginOption[]): Promise<Plugin[]> =>
  * `workerd`) and add middleware. A resolver needs only the resolve hooks.
  * The copy keeps the prototype, for a plugin that is a class instance.
  */
-const withoutServerHooks = (plugin: Plugin): Plugin =>
+// The build hooks too: the resolver only resolves, and a plugin's build step
+// can write files or end the process, as a token build that can't find its
+// input does with process.exit.
+const withoutRuntimeHooks = (plugin: Plugin): Plugin =>
   Object.assign(Object.create(Object.getPrototypeOf(plugin)), plugin, {
     configureServer: undefined,
     configurePreviewServer: undefined,
+    buildStart: undefined,
+    buildEnd: undefined,
+    closeBundle: undefined,
   });
 
 /**
@@ -122,7 +128,7 @@ export const createViteResolver = async (
   const plugins = await foreignPlugins(loaded.config.plugins ?? []);
   const server = await loaded.vite.createServer({
     ...loaded.config,
-    plugins: [...plugins.map(withoutServerHooks), noOptimizer],
+    plugins: [...plugins.map(withoutRuntimeHooks), noOptimizer],
     root,
     configFile: false,
     logLevel: 'error',
