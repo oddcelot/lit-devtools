@@ -48,17 +48,24 @@ describe('readLitPluginOptions', () => {
 describe('createViteResolver', () => {
   test("resolves through the project's plugins and starts nothing of theirs", async () => {
     // The plugin does what a runtime plugin does: it asks for a pre-bundled
-    // dependency and starts work in its server hook.
+    // dependency and starts work in its server hook. Its build hooks stand for
+    // a build step, such as a token build that may end the process.
     const dir = await project({
       'package.json': '{"name": "app", "type": "module"}',
       'vite.config.mjs': `import {writeFileSync} from 'node:fs';
+let root = '';
+const mark = (name) => () => writeFileSync(root + '/' + name, '');
 export default {
   plugins: [
     {
       name: 'project-runtime',
       config: () => ({optimizeDeps: {include: ['dep']}}),
+      configResolved: (config) => void (root = config.root),
       configureServer: (server) =>
         writeFileSync(server.config.root + '/server-hook-ran', ''),
+      buildStart: mark('build-start-ran'),
+      buildEnd: mark('build-end-ran'),
+      closeBundle: mark('close-bundle-ran'),
       resolveId: (id) => (id === 'virtual:routes' ? '\\0routes' : undefined),
     },
   ],
@@ -80,7 +87,14 @@ export default {
       join(dir, 'node_modules/dep/index.js'),
       '\0routes',
     ]);
-    expect(existsSync(join(dir, 'server-hook-ran'))).toBe(false);
+    for (const mark of [
+      'server-hook-ran',
+      'build-start-ran',
+      'build-end-ran',
+      'close-bundle-ran',
+    ]) {
+      expect(existsSync(join(dir, mark)), mark).toBe(false);
+    }
     expect(existsSync(join(dir, 'node_modules/.vite'))).toBe(false);
   });
 });
