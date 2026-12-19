@@ -149,7 +149,8 @@ export const litManifest = (
       const text = manifestText(
         await loadIndex(),
         root,
-        bundlePaths(chunks, outDir, root)
+        bundlePaths(chunks, outDir, root),
+        manifest.exclude
       );
       built ??= text;
       if (manifest.build !== false)
@@ -180,15 +181,18 @@ export const litManifest = (
           if (req.url?.split('?', 1)[0] !== url) return next();
           res.setHeader('Content-Type', 'application/json');
           res.setHeader('Cache-Control', 'no-cache');
-          res.end(manifestText(index, root));
+          res.end(manifestText(index, root, undefined, manifest.exclude));
         });
       }
       if (manifest.write !== false) {
         const file = manifest.write;
         let timer: ReturnType<typeof setTimeout> | undefined;
         const write = () =>
-          writeManifestFile(root, file, manifestText(index, root), (message) =>
-            logger.info(`[lit-plugin] ${message}`)
+          writeManifestFile(
+            root,
+            file,
+            manifestText(index, root, undefined, manifest.exclude),
+            (message) => logger.info(`[lit-plugin] ${message}`)
           ).catch((error: unknown) =>
             logger.warn(
               `[lit-plugin] could not write ${file}: ${String(error)}`

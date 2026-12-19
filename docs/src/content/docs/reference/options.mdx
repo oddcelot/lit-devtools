@@ -44,6 +44,7 @@ environment variable, and where to read more.
 | `manifest.dev`                | `boolean \| string`                           | `true`       | —                                       |
 | `manifest.write`              | `boolean \| string`                           | `false`      | —                                       |
 | `manifest.scan`               | `false \| string[]`                           | `['src']`    | —                                       |
+| `manifest.exclude`            | `string[]`                                    | test files   | —                                       |
 
 ## hmr
 
@@ -575,6 +576,28 @@ starts and reads again when they change on disk. Its manifest (`dev` and
 modules pages load. A build reads the modules of its bundle and ignores this.
 
 **Type:** `false | string[]` · **Default:** `['src']` · **Env:** —
+
+### manifest.exclude
+
+Modules that no manifest lists, as globs relative to Vite's `root`, with `**`,
+`*`, `?` and `{a,b}`. By default these are test files, whose elements are
+fixtures: `['**/*.test.*', '**/*.spec.*', '**/__tests__/**']`. Setting it
+replaces the default, so keep those globs if you add your own:
+
+```ts
+litPlugin({
+  manifest: {
+    exclude: [
+      '**/*.test.*',
+      '**/*.spec.*',
+      '**/__tests__/**',
+      '**/*.stories.ts',
+    ],
+  },
+});
+```
+
+**Type:** `string[]` · **Default:** test files · **Env:** —
 
 ## Astro options
 

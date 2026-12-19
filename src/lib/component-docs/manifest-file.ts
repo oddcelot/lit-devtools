@@ -6,6 +6,7 @@
 import {realpathSync} from 'node:fs';
 import {mkdir, readFile, writeFile} from 'node:fs/promises';
 import {dirname, posix, relative, resolve} from 'node:path';
+import {matchesGlob} from '../glob.js';
 import {normalizePath} from './paths.js';
 import type {SourceDocsIndex} from './source-index.js';
 import {type ManifestPaths, writeManifest} from './write-manifest.js';
@@ -30,13 +31,17 @@ export const realDir = (dir: string): string => {
 export const manifestText = (
   index: SourceDocsIndex,
   root: string,
-  paths?: ManifestPaths
+  paths?: ManifestPaths,
+  exclude: readonly string[] = []
 ): string => {
   const base = realDir(root);
-  const manifest = writeManifest(
-    index.modules(),
-    paths ?? {path: (id) => posix.relative(base, normalizePath(id))}
-  );
+  const relativePath = (id: string) => posix.relative(base, normalizePath(id));
+  const modules = index
+    .modules()
+    .filter(
+      ({id}) => !exclude.some((glob) => matchesGlob(glob, relativePath(id)))
+    );
+  const manifest = writeManifest(modules, paths ?? {path: relativePath});
   return `${JSON.stringify(manifest, null, 2)}\n`;
 };
 
