@@ -3,7 +3,9 @@
  * attribute doesn't take:
  *
  * - `unknown-element`: a tag that isn't HTML, SVG or a component the file
- *   can use (from source or a dependency's manifest).
+ *   can use (from source, a dependency's manifest, or the entry module of a
+ *   dependency without one). A component known only by its tag has none of
+ *   its attributes or properties reported.
  * - `unknown-attribute`: an attribute, plain or `?`, the element doesn't
  *   have. `data-*`, `aria-*` and namespaced names always pass.
  * - `unknown-binding`: a `.property` a component doesn't have, nor every
@@ -268,6 +270,14 @@ const problemsOf = async (
     return [];
   const unknown = elementProblem(context, element);
   if (unknown) return [unknown];
+  // A component known only as a registered tag, from a dependency without a
+  // manifest: what it takes is unknown, so none of it is reported.
+  if (
+    element.tag.includes('-') &&
+    !(await context.source.get(context.request.file, element.tag))
+  ) {
+    return [];
+  }
   const found = await Promise.all(
     element.attributes.flatMap((attribute) =>
       attributeProblems(context, element, attribute)

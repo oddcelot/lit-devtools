@@ -525,14 +525,15 @@ sets it up.
 
 ## Where its knowledge comes from
 
-| Source                                            | For                                                             |
-| ------------------------------------------------- | --------------------------------------------------------------- |
-| Your sources, read live from open buffers         | Your components, in every package of the workspace              |
-| Your dependencies' Custom Elements Manifests      | Components from libraries, in the packages that depend on them  |
-| VS Code's HTML data                               | HTML elements, attributes, global attributes and DOM events     |
-| `svg-element-attributes`, plus short descriptions | SVG elements and attributes                                     |
-| TypeScript's DOM event maps                       | The interface each DOM event dispatches (`click`: `MouseEvent`) |
-| VS Code's CSS language service                    | CSS in `css` templates                                          |
+| Source                                               | For                                                              |
+| ---------------------------------------------------- | ---------------------------------------------------------------- |
+| Your sources, read live from open buffers            | Your components, in every package of the workspace               |
+| Your dependencies' Custom Elements Manifests         | Components from libraries, in the packages that depend on them   |
+| A dependency's entry module, when it has no manifest | The tags it registers with `customElements.define`, by name only |
+| VS Code's HTML data                                  | HTML elements, attributes, global attributes and DOM events      |
+| `svg-element-attributes`, plus short descriptions    | SVG elements and attributes                                      |
+| TypeScript's DOM event maps                          | The interface each DOM event dispatches (`click`: `MouseEvent`)  |
+| VS Code's CSS language service                       | CSS in `css` templates                                           |
 
 ## Related
 

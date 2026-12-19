@@ -39,6 +39,25 @@ describe('cssTextOf', () => {
     expect(inCss(css, code.indexOf('not css'))).toBe(false);
   });
 
+  test('reads a template of declarations alone inside a rule, positions kept', () => {
+    const mixin = [
+      'export const fullbleed = () => css`',
+      '  position: absolute;',
+      '  inset: 0;',
+      '`;',
+      'const rule = css`:host { color: red; }`;',
+      "const media = css`@import url('a.css');`;",
+    ].join('\n');
+    const text = cssTextOf(mixin)!.text;
+    expect(text).toHaveLength(mixin.length);
+    const lines = text.split('\n');
+    expect(lines[0]).toMatch(/x\{$/);
+    expect(lines[1]).toBe('  position: absolute;');
+    expect(lines[3]).toBe('} ');
+    expect(lines[4]).toBe('                 :host { color: red; }  ');
+    expect(lines[5]).not.toContain('{');
+  });
+
   test('is undefined without css templates, and takes other tags', () => {
     expect(cssTextOf('html`<p></p>`')).toBeUndefined();
     expect(cssTextOf('styles`a { b: c }`', ['styles'])?.text).toBe(
