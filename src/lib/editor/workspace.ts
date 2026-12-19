@@ -34,6 +34,7 @@ import {
 import {createPackageAncestors} from '../component-docs/package-ancestors.js';
 import {normalizePath} from '../component-docs/paths.js';
 import {indexDirs, isScannedScript} from '../component-docs/scan.js';
+import {dependencyTags} from './dependency-tags.js';
 import {
   type SourceDocsIndex,
   createSourceDocsIndex,
@@ -288,6 +289,17 @@ const createWorkspaceView = (parts: {
     }
     return `${resolved}${id.slice(slash)}`;
   };
+  // Read once per package: the dependencies' entry modules don't change
+  // while the workspace is open.
+  const dependencyTagsByPackage = new Map<string, string[]>();
+  const dependencyTagsOf = (pkg: WorkspacePackage): string[] => {
+    let tags = dependencyTagsByPackage.get(pkg.dir);
+    if (!tags) {
+      tags = dependencyTags(pkg.dir);
+      dependencyTagsByPackage.set(pkg.dir, tags);
+    }
+    return tags;
+  };
   const manifestsByPackage = new Map<string, ComponentDocsIndex>();
   const manifestsOf = (pkg: WorkspacePackage): ComponentDocsIndex => {
     let index = manifestsByPackage.get(pkg.dir);
@@ -348,7 +360,8 @@ const createWorkspaceView = (parts: {
     async tags(file) {
       const pkg = packageOf(packages, real(file));
       const fromManifests = pkg ? await manifestsOf(pkg).tags() : [];
-      return [...new Set([...sourceTags(), ...fromManifests])];
+      const fromEntries = pkg ? dependencyTagsOf(pkg) : [];
+      return [...new Set([...sourceTags(), ...fromManifests, ...fromEntries])];
     },
     async update(file, code) {
       const target = read(file);
