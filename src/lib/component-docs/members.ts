@@ -17,6 +17,7 @@ import {
   stringLiteral,
 } from './ast.js';
 import {type JsDoc, deprecationOf, jsDocBefore, tagText} from './jsdoc.js';
+import {typeLine} from './type-line.js';
 
 /** What `@property()` or a `static properties` entry declares. */
 interface Reactive {
@@ -183,9 +184,8 @@ const memberType = (
  * `| undefined` when the field is optional, as TypeScript reads `icon?: Icon`.
  */
 const annotatedType = (code: string, member: Node): string | undefined => {
-  const text = sliceOf(code, annotationOf(member))
-    ?.replace(/\s*\n\s*/g, ' ')
-    .replace(/^\| /, '');
+  const annotation = sliceOf(code, annotationOf(member));
+  const text = annotation === undefined ? undefined : typeLine(annotation);
   if (text === undefined || member.optional !== true) return text;
   return /\bundefined\b/.test(text) ? text : `${text} | undefined`;
 };

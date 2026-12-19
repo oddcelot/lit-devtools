@@ -22,6 +22,24 @@ const element = (tagName: string, extra: Record<string, unknown> = {}) => ({
 });
 
 describe('docsFromManifest', () => {
+  it('reads a type written over several lines as one line', () => {
+    const [docs] = docsFromManifest(
+      manifestWith(
+        element('my-tip', {
+          members: [
+            {
+              kind: 'field',
+              name: 'placement',
+              type: {text: "| 'top'\n    | 'top-start'\n    | 'bottom'"},
+            },
+          ],
+        })
+      ),
+      origin
+    );
+    expect(docs!.properties[0]!.type).toBe("'top' | 'top-start' | 'bottom'");
+  });
+
   it('maps every member kind', () => {
     const [docs] = docsFromManifest(
       manifestWith(
