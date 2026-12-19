@@ -31,6 +31,12 @@ export const SEVERITIES = ['error', 'warning', 'info', 'hint', 'off'] as const;
 
 export type Severity = (typeof SEVERITIES)[number];
 
+/** Severities for the files the globs match. */
+export interface DiagnosticsOverride {
+  files: string[];
+  diagnostics: Partial<Record<DiagnosticRule, Severity>>;
+}
+
 export interface LanguageServerConfig {
   /**
    * Folders to read components from, relative to the package. Defaults to
@@ -48,6 +54,13 @@ export interface LanguageServerConfig {
   ignoreAttributes?: string[];
   /** Each rule's severity, or `off`. */
   diagnostics?: Partial<Record<DiagnosticRule, Severity>>;
+  /**
+   * Severities for some files only, over `diagnostics`: `[{files:
+   * ['**\/*.stories.ts'], diagnostics: {'binding-type': 'off'}}]`. `files`
+   * are globs relative to the package, with `**`, `*`, `?` and `{a,b}`. A
+   * later override wins where two match a file.
+   */
+  overrides?: DiagnosticsOverride[];
   /**
    * The modules pages start from, for `missing-import`: relative to the
    * package. A Vite config's inputs are used when there is one.

@@ -431,6 +431,7 @@ a Vite config overrides.
 | `ignoreTags`       | `[]`                                           | Tags no problem is reported for, with `*` wildcards                       |
 | `ignoreAttributes` | `[]`                                           | Attributes and properties accepted on any element, with `*` wildcards     |
 | `diagnostics`      | see below                                      | Each rule's severity: `error`, `warning`, `info`, `hint` or `off`         |
+| `overrides`        | `[]`                                           | Severities for the files that globs match, over `diagnostics`             |
 | `templateTags`     | `['html', 'svg']`                              | Tags of the markup templates to read                                      |
 | `cssTemplateTags`  | `['css']`                                      | Tags of the CSS templates to read                                         |
 | `checkOnSave`      | `true`                                         | Type-check a script's bindings with your TypeScript when it's saved       |
@@ -459,6 +460,31 @@ a Vite config overrides.
 A `manifests` entry is read before the dependencies' own: a path, relative
 to the package, re-read when it changes, or a URL, fetched once. A URL that
 can't be fetched is reported with the settings' other problems.
+
+### Severities for some files
+
+Use `overrides` to give some files other severities. For example, turn off
+the binding check in Storybook stories, where every arg can be `undefined`:
+
+```ts
+// lit-devtools.config.ts
+export default {
+  languageServer: {
+    overrides: [
+      {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+    ],
+  },
+};
+```
+
+Each `files` entry is a glob relative to the package, with `**`, `*`, `?`
+and `{a,b}`. `*.stories.ts` matches only at the package's root, so start it
+with `**/`. An override's `diagnostics` go over the package's. When two
+overrides match a file, the later one wins. The editor, the check on save
+and `lit-devtools check` all apply them. `lit-devtools check` fails only for
+a problem at `error`, and it still checks a package whose rule is `off`
+when an override turns the rule on for some of its files. In an Oxlint run,
+use Oxlint's own `overrides` instead.
 
 ## Oxlint plugin
 

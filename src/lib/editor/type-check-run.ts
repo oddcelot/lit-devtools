@@ -33,6 +33,7 @@ import {
   toSource,
   wrapAt,
 } from './type-check.js';
+import type {Severity} from './config.js';
 import type {Workspace} from './workspace.js';
 
 export interface BindingTypeProblem {
@@ -44,6 +45,8 @@ export interface BindingTypeProblem {
   line: number;
   column: number;
   message: string;
+  /** The `binding-type` severity for its file, overrides applied. */
+  severity: Exclude<Severity, 'off'>;
 }
 
 export interface BindingTypeCheck {
@@ -112,6 +115,7 @@ const runTsc = (root: string, project: string): Promise<string> =>
 
 interface Copy {
   source: string;
+  severity: Exclude<Severity, 'off'>;
   code: string;
   shadow: Shadow;
   /** Whether a `lit-ignore` comment silences a problem at an offset. */
@@ -172,6 +176,9 @@ const shadowCopies = async (
 ): Promise<Copy[]> => {
   const copies: Copy[] = [];
   for (const source of scripts) {
+    const severity =
+      workspace.configOf(source)?.diagnostics['binding-type'] ?? 'error';
+    if (severity === 'off') continue;
     const code = await readFile(source, 'utf8');
     const kind = kindOfFile(source);
     const templateTags = workspace.configOf(source)?.templateTags;
@@ -197,7 +204,7 @@ const shadowCopies = async (
       }
     );
     const suppressed = suppressionsOf(code, kind, templateTags);
-    if (shadow) copies.push({source, code, shadow, suppressed});
+    if (shadow) copies.push({source, severity, code, shadow, suppressed});
   }
   return copies;
 };
@@ -301,7 +308,7 @@ const problemsIn = (
   for (const d of diagnostics) {
     const copy = byCopy.get(path.resolve(root, d.file));
     if (!copy) continue;
-    const {shadow, source, code} = copy;
+    const {shadow, source, code, severity} = copy;
     const inCopy = offsetAt(shadow.text, d.line, d.column);
     // An error in the inserted call, such as a name the docs' event type
     // uses that the file doesn't import, is the wrapping's, not the code's.
@@ -316,6 +323,7 @@ const problemsIn = (
       end: wrap.end,
       ...positionAt(code, offset),
       message: bindingMessage(wrap, d),
+      severity,
     });
   }
   return problems;

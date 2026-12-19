@@ -3,7 +3,11 @@ import {mkdtemp, realpath, rm, writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {afterEach, beforeEach, describe, expect, test} from 'vite-plus/test';
-import {loadLanguageServerConfig} from '../../lib/editor/load-config.js';
+import {
+  type ResolvedLanguageServerConfig,
+  configForFile,
+  loadLanguageServerConfig,
+} from '../../lib/editor/load-config.js';
 import {litPlugin} from '../../lib/plugin.js';
 
 let dir: string;
@@ -31,6 +35,7 @@ describe('loadLanguageServerConfig', () => {
       templateTags: ['html', 'svg'],
       cssTemplateTags: ['css'],
       checkOnSave: true,
+      overrides: [],
       diagnostics: {
         'unknown-element': 'warning',
         'unknown-attribute': 'warning',
@@ -119,6 +124,37 @@ describe('loadLanguageServerConfig', () => {
     });
   });
 
+  test('reads overrides, and reports a broken one', async () => {
+    await write(
+      'lit-devtools.config.json',
+      JSON.stringify({
+        languageServer: {
+          overrides: [
+            {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+            {files: 'src', diagnostics: {}},
+            {files: ['a.ts'], diagnostics: {'made-up': 'off'}},
+            'nope',
+          ],
+        },
+      })
+    );
+    const config = await loadLanguageServerConfig(dir);
+    const file = join(dir, 'lit-devtools.config.json');
+    expect(config.problems).toEqual([
+      {file, message: '`overrides[1].files` should be a list of strings.'},
+      {file, message: 'Unknown diagnostic `made-up`.'},
+      {
+        file,
+        message:
+          '`overrides[3]` should be an object with `files` and `diagnostics`.',
+      },
+    ]);
+    expect(config.overrides).toEqual([
+      {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+      {files: ['a.ts'], diagnostics: {}},
+    ]);
+  });
+
   test("reports a config file that doesn't load", async () => {
     await write('lit-devtools.config.json', '{nope');
     const config = await loadLanguageServerConfig(dir);
@@ -186,6 +222,40 @@ describe('loadLanguageServerConfig', () => {
         message: expect.stringContaining('broken'),
       },
     ]);
+  });
+});
+
+describe('configForFile', () => {
+  const base = {
+    diagnostics: {'binding-type': 'error', 'unknown-element': 'warning'},
+    overrides: [
+      {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+      {
+        files: ['src/legacy/**', 'src/{old,older}.ts'],
+        diagnostics: {'unknown-element': 'off', 'binding-type': 'warning'},
+      },
+    ],
+  } as unknown as ResolvedLanguageServerConfig;
+
+  test.each([
+    ['src/x.ts', 'error', 'warning'],
+    ['x.stories.ts', 'off', 'warning'],
+    ['src/a/b/x.stories.ts', 'off', 'warning'],
+    ['src/x.stories.tsx', 'error', 'warning'],
+    ['src/legacy/a/x.ts', 'warning', 'off'],
+    ['src/older.ts', 'warning', 'off'],
+    ['src/oldest.ts', 'error', 'warning'],
+    // A later override wins where both match.
+    ['src/legacy/x.stories.ts', 'warning', 'off'],
+  ])('%s: binding-type %s, unknown-element %s', (file, binding, unknown) => {
+    expect(configForFile(base, file).diagnostics).toMatchObject({
+      'binding-type': binding,
+      'unknown-element': unknown,
+    });
+  });
+
+  test('a file no override matches keeps the same settings', () => {
+    expect(configForFile(base, 'src/x.ts')).toBe(base);
   });
 });
 

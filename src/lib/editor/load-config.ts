@@ -10,7 +10,7 @@
  */
 
 import {existsSync, readFileSync} from 'node:fs';
-import {basename, join} from 'node:path';
+import {basename, join, sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {findViteConfig} from '../component-docs/vite-config.js';
 import type {LitPluginOptions} from '../options.js';
@@ -18,6 +18,7 @@ import {
   DEFAULT_SEVERITIES,
   DIAGNOSTIC_RULES,
   type DiagnosticRule,
+  type DiagnosticsOverride,
   type LanguageServerConfig,
   SEVERITIES,
   type Severity,
@@ -52,6 +53,8 @@ export interface ResolvedLanguageServerConfig {
   ignoreTags: string[];
   ignoreAttributes: string[];
   diagnostics: Record<DiagnosticRule, Severity>;
+  /** Severities for some files; `configForFile` applies them. */
+  overrides: DiagnosticsOverride[];
   entries: string[];
   templateTags: string[];
   cssTemplateTags: string[];
@@ -100,13 +103,20 @@ const validate = (raw: unknown, file: string): ConfigProblem[] => {
   if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) {
     return [{file, message: '`languageServer` should be an object.'}];
   }
-  const known = new Set<string>([...LIST_KEYS, 'diagnostics', 'checkOnSave']);
+  const known = new Set<string>([
+    ...LIST_KEYS,
+    'diagnostics',
+    'overrides',
+    'checkOnSave',
+  ]);
   const problems: ConfigProblem[] = [];
   for (const [key, value] of Object.entries(raw)) {
     if (!known.has(key)) {
       problems.push({file, message: `Unknown setting \`${key}\`.`});
     } else if (key === 'diagnostics') {
       problems.push(...validateDiagnostics(value, file));
+    } else if (key === 'overrides') {
+      problems.push(...validateOverrides(value, file));
     } else if (key === 'checkOnSave') {
       if (typeof value !== 'boolean') {
         problems.push({
@@ -142,6 +152,31 @@ const validateDiagnostics = (value: unknown, file: string): ConfigProblem[] => {
   });
 };
 
+const isOverride = (
+  value: unknown
+): value is {files: unknown; diagnostics: unknown} =>
+  typeof value === 'object' &&
+  value !== null &&
+  'files' in value &&
+  'diagnostics' in value;
+
+const validateOverrides = (value: unknown, file: string): ConfigProblem[] => {
+  if (!Array.isArray(value)) {
+    return [{file, message: '`overrides` should be a list.'}];
+  }
+  return value.flatMap((override, i): ConfigProblem[] => {
+    if (!isOverride(override)) {
+      const message = `\`overrides[${i}]\` should be an object with \`files\` and \`diagnostics\`.`;
+      return [{file, message}];
+    }
+    if (!isStringList(override.files)) {
+      const message = `\`overrides[${i}].files\` should be a list of strings.`;
+      return [{file, message}];
+    }
+    return validateDiagnostics(override.diagnostics, file);
+  });
+};
+
 type ListKey = (typeof LIST_KEYS)[number];
 
 const LIST_DEFAULTS: Record<Exclude<ListKey, 'scan'>, string[]> = {
@@ -156,17 +191,83 @@ const LIST_DEFAULTS: Record<Exclude<ListKey, 'scan'>, string[]> = {
 const isStringList = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((item) => typeof item === 'string');
 
-/** The default severities, with each valid one from `raw` over them. */
-const severities = (
-  raw: LanguageServerConfig['diagnostics']
-): Record<DiagnosticRule, Severity> => {
-  const diagnostics = {...DEFAULT_SEVERITIES};
-  for (const [rule, severity] of Object.entries(raw ?? {})) {
-    if (rule in diagnostics && SEVERITIES.includes(severity)) {
-      diagnostics[rule as DiagnosticRule] = severity;
+/** The valid severities in `raw`. */
+const validSeverities = (
+  raw: unknown
+): Partial<Record<DiagnosticRule, Severity>> =>
+  Object.fromEntries(
+    Object.entries(typeof raw === 'object' && raw !== null ? raw : {}).filter(
+      ([rule, severity]) =>
+        rule in DEFAULT_SEVERITIES && SEVERITIES.includes(severity)
+    )
+  );
+
+/** The valid overrides, each with only its valid severities. */
+const validOverrides = (raw: unknown): DiagnosticsOverride[] =>
+  (Array.isArray(raw) ? raw : []).flatMap((override: unknown) =>
+    isOverride(override) && isStringList(override.files)
+      ? [
+          {
+            files: override.files,
+            diagnostics: validSeverities(override.diagnostics),
+          },
+        ]
+      : []
+  );
+
+const GLOB_TOKEN_RE = /\*\*\/|\*\*|\*|\?|\{([^}]*)\}|[.+^$()|[\]\\]/g;
+
+const globSource = (glob: string): string =>
+  glob.replace(GLOB_TOKEN_RE, (token, alternatives?: string) => {
+    if (alternatives !== undefined) {
+      return `(?:${alternatives.split(',').map(globSource).join('|')})`;
     }
+    switch (token) {
+      case '**/':
+        return '(?:.*/)?';
+      case '**':
+        return '.*';
+      case '*':
+        return '[^/]*';
+      case '?':
+        return '[^/]';
+      default:
+        return `\\${token}`;
+    }
+  });
+
+const globs = new Map<string, RegExp>();
+
+/** Whether a glob matches a `/`-separated path relative to the package. */
+const matchesGlob = (glob: string, file: string): boolean => {
+  let re = globs.get(glob);
+  if (!re) {
+    re = new RegExp(`^${globSource(glob)}$`);
+    globs.set(glob, re);
   }
-  return diagnostics;
+  return re.test(file);
+};
+
+/**
+ * The settings for one file of the package, at `file` relative to it:
+ * `diagnostics` with each override that matches it laid over, in order.
+ */
+export const configForFile = (
+  config: ResolvedLanguageServerConfig,
+  file: string
+): ResolvedLanguageServerConfig => {
+  const path = file.split(sep).join('/');
+  const matching = config.overrides.filter((override) =>
+    override.files.some((glob) => matchesGlob(glob, path))
+  );
+  if (matching.length === 0) return config;
+  return {
+    ...config,
+    diagnostics: Object.assign(
+      {...config.diagnostics},
+      ...matching.map((override) => override.diagnostics)
+    ),
+  };
 };
 
 /** The settings with every key filled, keeping only what validated. */
@@ -175,7 +276,7 @@ const resolve = (
   manifestScan: string[] | undefined
 ): Pick<
   ResolvedLanguageServerConfig,
-  ListKey | 'diagnostics' | 'checkOnSave'
+  ListKey | 'diagnostics' | 'overrides' | 'checkOnSave'
 > => {
   const lists = Object.fromEntries(
     Object.entries(LIST_DEFAULTS).map(([key, fallback]) => {
@@ -187,7 +288,8 @@ const resolve = (
   return {
     ...lists,
     scan: scan ?? ['src'],
-    diagnostics: severities(raw?.diagnostics),
+    diagnostics: {...DEFAULT_SEVERITIES, ...validSeverities(raw?.diagnostics)},
+    overrides: validOverrides(raw?.overrides),
     checkOnSave: typeof raw?.checkOnSave === 'boolean' ? raw.checkOnSave : true,
   };
 };

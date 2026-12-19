@@ -57,6 +57,19 @@ beforeAll(async () => {
     'packages/b/tsconfig.json': TSCONFIG,
     'packages/b/src/x-b.ts': component('x-b', '1'),
     'packages/b/lit-devtools.config.json': '{}',
+    // Off for the package, on again for one folder.
+    'packages/c/package.json': '{"name": "c"}',
+    'packages/c/tsconfig.json': TSCONFIG,
+    'packages/c/src/on/x-c.ts': component('x-c', "'one'"),
+    'packages/c/src/x-d.ts': component('x-d', "'one'"),
+    'packages/c/lit-devtools.config.json': JSON.stringify({
+      languageServer: {
+        diagnostics: {'binding-type': 'off'},
+        overrides: [
+          {files: ['src/on/**'], diagnostics: {'binding-type': 'error'}},
+        ],
+      },
+    }),
   };
   for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(root, file)), {recursive: true});
@@ -94,6 +107,11 @@ test('from the root, every package; from a package, that one', async () => {
         problems: ['`.count` takes `number`, but this is `string`.'],
       },
       {dir: '/packages/b', checked: 1, problems: []},
+      {
+        dir: '/packages/c',
+        checked: 1,
+        problems: ['`.count` takes `number`, but this is `string`.'],
+      },
     ]);
     expect(
       summary(await checkPackages(workspace, join(root, 'packages/b')))

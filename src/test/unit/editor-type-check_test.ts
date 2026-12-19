@@ -148,6 +148,20 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
 
   const files: Record<string, string> = {
     'package.json': '{"name": "app", "private": true, "type": "module"}',
+    'lit-devtools.config.json': JSON.stringify({
+      languageServer: {
+        overrides: [
+          {files: ['**/*.stories.ts'], diagnostics: {'binding-type': 'off'}},
+          {files: ['src/render.ts'], diagnostics: {'binding-type': 'warning'}},
+        ],
+      },
+    }),
+    // Its binding problem is off by the overrides.
+    'src/x.stories.ts': `
+      import {html} from 'lit';
+      import './x-button.js';
+      export const story = (n: number) => html\`<x-button .size=\${n}></x-button>\`;
+    `,
     'tsconfig.json': JSON.stringify({
       compilerOptions: {
         target: 'es2022',
@@ -239,31 +253,36 @@ describe('checkBindingTypes, with the repo’s TypeScript', () => {
       expect(result.notes).toEqual([]);
       expect(result.unmapped).toEqual(['x-plain']);
       expect(
-        result.problems.map(({file, line, message}) => ({
+        result.problems.map(({file, line, message, severity}) => ({
           file: file.slice(file.lastIndexOf('/src/') + 1),
           line,
           message,
+          severity,
         }))
       ).toEqual([
         {
           file: 'src/app.ts',
           line: 8,
           message: '`.size` takes `"large" | "small"`, but this is `string`.',
+          severity: 'error',
         },
         {
           file: 'src/app.ts',
           line: 8,
           message: '`size` takes `"large" | "small"`, but this is `string`.',
+          severity: 'error',
         },
         {
           file: 'src/app.ts',
           line: 13,
           message: '`data-on` takes text, but this is `boolean`.',
+          severity: 'error',
         },
         {
           file: 'src/render.ts',
           line: 5,
           message: '`.size` takes `"large" | "small"`, but this is `number`.',
+          severity: 'warning',
         },
       ]);
     } finally {
